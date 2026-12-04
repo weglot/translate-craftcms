@@ -79,12 +79,43 @@ final class OptionServiceSwitcherLinksTest extends TestCase
         self::assertSame('https://example.com/fr/page?wg-choose-original=false', $links['fr']);
     }
 
+    public function testPrivateModeIsSentWhenTheVisitorMayPreviewPrivateLanguages(): void
+    {
+        $data = $this->weglotDataFor('https://example.com/page', false, allowedPrivate: true);
+
+        self::assertTrue($data['private_mode'] ?? null);
+    }
+
+    public function testPrivateModeIsNotSentToOtherVisitors(): void
+    {
+        $data = $this->weglotDataFor('https://example.com/page', false, allowedPrivate: false);
+
+        self::assertArrayNotHasKey('private_mode', $data);
+    }
+
     /**
      * @return array<string, string>
      */
     private function switcherLinksFor(string $requestUrl, bool $autoRedirect): array
     {
-        $this->injectStubs($requestUrl);
+        $data = $this->weglotDataFor($requestUrl, $autoRedirect, allowedPrivate: false);
+        self::assertIsArray($data['switcher_links']);
+        // generateWeglotData() swallows a stub failure and leaves switcher_links empty.
+        self::assertArrayHasKey('en', $data['switcher_links']);
+        self::assertArrayHasKey('fr', $data['switcher_links']);
+
+        /** @var array<string, string> $links */
+        $links = $data['switcher_links'];
+
+        return $links;
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    private function weglotDataFor(string $requestUrl, bool $autoRedirect, bool $allowedPrivate): array
+    {
+        $this->injectStubs($requestUrl, $allowedPrivate);
 
         $service = new class($autoRedirect) extends OptionService {
             public function __construct(private readonly bool $autoRedirect)
@@ -110,25 +141,23 @@ final class OptionServiceSwitcherLinksTest extends TestCase
         self::assertSame(1, preg_match('#<script type="application/json" id="weglot-data">(.*)</script>#s', $html, $matches));
         $data = json_decode($matches[1], true, 512, \JSON_THROW_ON_ERROR);
         self::assertIsArray($data);
-        self::assertIsArray($data['switcher_links']);
-        // generateWeglotData() swallows a stub failure and leaves switcher_links empty.
-        self::assertArrayHasKey('en', $data['switcher_links']);
-        self::assertArrayHasKey('fr', $data['switcher_links']);
 
-        /** @var array<string, string> $links */
-        $links = $data['switcher_links'];
-
-        return $links;
+        return $data;
     }
 
-    private function injectStubs(string $requestUrl): void
+    private function injectStubs(string $requestUrl, bool $allowedPrivate): void
     {
         $url = new Url($requestUrl, $this->en, [$this->fr], '', [], []);
 
-        Plugin::getInstance()->set('requestUrlService', new class($url) extends RequestUrlService {
-            public function __construct(private readonly Url $url)
+        Plugin::getInstance()->set('requestUrlService', new class($url, $allowedPrivate) extends RequestUrlService {
+            public function __construct(private readonly Url $url, private readonly bool $allowedPrivate)
             {
                 parent::__construct();
+            }
+
+            public function isAllowedPrivate(): bool
+            {
+                return $this->allowedPrivate;
             }
 
             public function getWeglotUrl(): Url
@@ -151,7 +180,7 @@ final class OptionServiceSwitcherLinksTest extends TestCase
             }
 
             /** @return list<LanguageEntry> */
-            public function getDestinationLanguages(): array
+            public function getDestinationLanguages(?bool $allowPrivate = null): array
             {
                 return [$this->destination];
             }

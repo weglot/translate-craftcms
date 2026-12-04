@@ -36,6 +36,12 @@ class HrefLangService extends Component
                 }
             }
 
+            // Crawlers never preview private languages, so hreflang lists public ones whoever is viewing.
+            $publicLanguages = [];
+            foreach ($languageService->getDestinationLanguages(false) as $publicLanguage) {
+                $publicLanguages[$publicLanguage->getInternalCode()] = true;
+            }
+
             $sourceUrl = $requestUrlService->createUrlObject($requestUrlService->getSourceUrl());
             $host = (string) $sourceUrl->getHost();
 
@@ -61,6 +67,9 @@ class HrefLangService extends Component
 
                 $isOriginal = $originalLanguage instanceof LanguageEntry
                     && $language->getInternalCode() === $originalLanguage->getInternalCode();
+                if (!$isOriginal && !isset($publicLanguages[$language->getInternalCode()])) {
+                    continue;
+                }
                 $prefix = $host.'/'.$language->getExternalCode();
                 if (!$isOriginal && str_starts_with($href, $prefix.'/')) {
                     $href = $prefix.$requestUrlService->getPathForLanguage(substr($href, \strlen($prefix)), $language);

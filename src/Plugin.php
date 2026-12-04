@@ -35,7 +35,6 @@ use weglot\craftweglot\services\VersionService;
 use weglot\craftweglot\web\WeglotVirtualRequest;
 use Weglot\Vendor\Weglot\Client\Api\LanguageEntry;
 use yii\base\Event;
-use yii\web\Cookie;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
 
@@ -323,6 +322,9 @@ class Plugin extends BasePlugin
                 if ($event->sender instanceof Response) {
                     $this->getReplaceUrlService()->rewriteSitemapResponse($event->sender);
                 }
+                if ($event->sender instanceof \craft\web\Response) {
+                    $this->getRequestUrlService()->preventCachingPrivatePreview($event->sender);
+                }
             },
             null,
             false
@@ -348,15 +350,7 @@ class Plugin extends BasePlugin
             return;
         }
 
-        if (self::getInstance()->getRequestUrlService()->isAllowedPrivate() && !isset($_COOKIE['weglot_allow_private'])) {
-            $cookie = new Cookie([
-                'name' => 'weglot_allow_private',
-                'value' => 'true',
-                'expire' => time() + 86400 * 2,
-                'path' => '/',
-            ]);
-            \Craft::$app->getResponse()->getCookies()->add($cookie);
-        }
+        $this->getRequestUrlService()->rememberPrivatePreview();
         $this->checkRedirect();
         $event->output = $this->getTranslateService()->processResponse($event->output);
     }
@@ -419,7 +413,7 @@ class Plugin extends BasePlugin
 
         try {
             $language = $this->getLanguage();
-            $codes = $language->codesFromDestinationEntries($language->getDestinationLanguages(), true);
+            $codes = $language->codesFromDestinationEntries($language->getDestinationLanguages(true), true);
         } catch (\Throwable $e) {
             \Craft::warning('Weglot destination languages could not be read for the onboarding link: '.$e->getMessage(), __METHOD__);
 

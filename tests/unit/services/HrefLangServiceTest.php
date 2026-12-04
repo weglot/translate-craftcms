@@ -46,6 +46,16 @@ final class HrefLangServiceTest extends TestCase
             {
                 return new LanguageEntry('en', 'en', 'English', 'English', false);
             }
+
+            /** @return list<LanguageEntry> */
+            public function getDestinationLanguages(?bool $allowPrivate = null): array
+            {
+                return [
+                    new LanguageEntry('fr', 'fr', 'French', 'Français', false),
+                    new LanguageEntry('de', 'de', 'German', 'Deutsch', false),
+                    new LanguageEntry('zh', 'zh-TW', 'Chinese', '中文', false),
+                ];
+            }
         };
         Plugin::getInstance()->set('language', $langStub);
 
@@ -169,7 +179,7 @@ final class HrefLangServiceTest extends TestCase
             }
 
             /** @return list<LanguageEntry> */
-            public function getDestinationLanguages(): array
+            public function getDestinationLanguages(?bool $allowPrivate = null): array
             {
                 return $this->destinations;
             }
@@ -288,6 +298,38 @@ final class HrefLangServiceTest extends TestCase
         $output = $this->service->generateHrefLangTags();
 
         self::assertSame(3, substr_count($output, '<link rel="alternate"'));
+    }
+
+    public function testGenerateLeavesOutPrivateLanguagesEvenForAPreviewingVisitor(): void
+    {
+        // The request URL lists every language, as it does for a visitor allowed to preview.
+        $this->injectRequestUrlStub(eligible: true, currentLang: null, allUrls: [
+            $this->urlEntry('https://example.com/en', $this->langEntry('en', 'en'), false),
+            $this->urlEntry('https://example.com/fr', $this->langEntry('fr', 'fr'), false),
+            $this->urlEntry('https://example.com/it', $this->langEntry('it', 'it'), false),
+        ]);
+        Plugin::getInstance()->set('language', new class extends LanguageService {
+            public function getOriginalLanguage(): LanguageEntry
+            {
+                return new LanguageEntry('en', 'en', 'English', 'English', false);
+            }
+
+            /** @return list<LanguageEntry> */
+            public function getDestinationLanguages(?bool $allowPrivate = null): array
+            {
+                $french = new LanguageEntry('fr', 'fr', 'French', 'Français', false);
+
+                return false === $allowPrivate
+                    ? [$french]
+                    : [$french, new LanguageEntry('it', 'it', 'Italian', 'Italiano', false)];
+            }
+        });
+
+        $output = $this->service->generateHrefLangTags();
+
+        self::assertStringContainsString('hreflang="en"', $output);
+        self::assertStringContainsString('hreflang="fr"', $output);
+        self::assertStringNotContainsString('hreflang="it"', $output);
     }
 
     public function testGenerateUsesExternalCodeAsHreflangAttribute(): void

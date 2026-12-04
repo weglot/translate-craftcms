@@ -369,7 +369,7 @@ final class ReplaceUrlServiceSitemapTest extends TestCase
             }
 
             /** @return list<LanguageEntry> */
-            public function getDestinationLanguages(): array
+            public function getDestinationLanguages(?bool $allowPrivate = null): array
             {
                 return $this->destinations;
             }

@@ -110,7 +110,7 @@ class SlugV2Service extends Component
     private function destinationLanguages(): array
     {
         $languages = [];
-        foreach (Plugin::getInstance()->getLanguage()->getDestinationLanguages() as $entry) {
+        foreach (Plugin::getInstance()->getLanguage()->getDestinationLanguages(true) as $entry) {
             $externalCode = '' !== $entry->getExternalCode() ? $entry->getExternalCode() : $entry->getInternalCode();
             $languages[$this->apiLanguageCode($entry)] = strtolower($externalCode);
         }

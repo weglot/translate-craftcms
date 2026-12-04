@@ -394,7 +394,9 @@ class OptionService extends Component
                 if (\is_array($item) && isset($item['value'], $item['type'])) {
                     $excludedLanguages = null;
                     if (isset($item['excluded_languages']) && \is_array($item['excluded_languages']) && [] !== $item['excluded_languages']) {
-                        $destinationLanguages = $languageService->getDestinationLanguages();
+                        // A rule describes the project, not the viewer: an unmatched code would leave
+                        // the rule at null, which the Url object reads as "every language".
+                        $destinationLanguages = $languageService->getDestinationLanguages(true);
                         foreach ($item['excluded_languages'] as $excludedLanguageCode) {
                             foreach ($destinationLanguages as $langEntry) {
                                 if ($langEntry->getInternalCode() === $excludedLanguageCode) {
@@ -512,6 +514,11 @@ class OptionService extends Component
                 $settings['current_language'] = $currentLanguage->getInternalCode();
             }
         } catch (\Throwable) {
+        }
+
+        // The CDN switcher hides a language whose `enabled` is false unless `private_mode` is set.
+        if (Plugin::getInstance()->getRequestUrlService()->isAllowedPrivate()) {
+            $settings['private_mode'] = true;
         }
 
         $settings['switcher_links'] = [];
