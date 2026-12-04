@@ -28,6 +28,7 @@ Review on this repo is almost entirely automated: Cursor Bugbot and codenudge co
 - [Per-match document-wide `preg_replace` is O(n²)](per-match-preg-replace-quadratic.md) — 10.9 s at 20k URLs vs 3.6 ms with one callback (BUL-448).
 - [Timing guards sized to fail](timing-guards-sized-to-fail.md) — the guarded regression must blow the budget ≥ 5×; 5k entries let a quadratic rewrite pass (BUL-448).
 - [`createUrlObject()` per item](create-url-object-per-item.md) — rebuilds `getExcludeUrls()` each call, ~43 % of the per-URL sitemap cost (BUL-448).
+- [A narrowed language list widens exclusions](narrowed-language-list-widens-exclusions.md) — an unmatched `excluded_languages` code leaves `null` = every language; project-level data reads the unfiltered list (BUL-564).
 
 ## Reusable verdicts (don't re-raise at the same severity)
 
