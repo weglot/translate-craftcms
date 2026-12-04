@@ -1,5 +1,10 @@
 # Release Notes for Weglot
 
+## 1.3.1 - 2026-12-04
+
+- Fix: Languages set to private in the Weglot dashboard are no longer reachable by visitors: their pages return 404 and they are left out of hreflang tags and the language switcher. They stay visible to users logged in to the control panel and when previewed with `?weglot-private=1`; pages served to such a preview are sent with no-cache headers so a full-page cache cannot serve them to everyone.
+- Improvement: Updates locked dependencies to clear all reported security advisories — twig/twig 3.31.1, spomky-labs/pki-framework 1.6.3, web-auth/webauthn-lib 5.3.17, symfony/http-client 7.4.25, symfony/mailer 7.4.24 and symfony/serializer 7.4.25, which moves the locked Craft CMS to 5.12.5. The plugin still supports Craft 5.8 and later.
+
 ## 1.3.0 - 2026-11-16
 
 - Improvement: Sitemaps served under a language prefix (e.g. `/fr/sitemap.xml`, SEOmatic and SEO by Ether sitemaps and sitemap indexes) now list the translated URLs of that language, with translated slugs and custom URLs applied; excluded URLs and URLs on another host are left out. `/sitemap.xml` is no longer excluded from translation by default.
