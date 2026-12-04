@@ -12,6 +12,7 @@ use weglot\craftweglot\services\OptionService;
 use weglot\craftweglot\services\UserApiService;
 use Weglot\Vendor\Weglot\Client\Api\LanguageEntry;
 use Weglot\Vendor\Weglot\Util\Regex;
+use Weglot\Vendor\Weglot\Util\Regex\RegexEnum;
 
 final class OptionServiceTest extends TestCase
 {
@@ -201,6 +202,32 @@ final class OptionServiceTest extends TestCase
         }
 
         return false;
+    }
+
+    public function testGetExcludeUrlsKeepsARuleOnAPrivateLanguageScopedToThatLanguage(): void
+    {
+        $italian = new LanguageEntry('it', 'it', 'Italian', 'Italiano', false);
+        Plugin::getInstance()->set('language', new class($italian) extends LanguageService {
+            public function __construct(private readonly LanguageEntry $italian)
+            {
+                parent::__construct();
+            }
+
+            /** @return list<LanguageEntry> */
+            public function getDestinationLanguages(?bool $allowPrivate = null): array
+            {
+                $french = new LanguageEntry('fr', 'fr', 'French', 'Français', false);
+
+                return true === $allowPrivate ? [$french, $this->italian] : [$french];
+            }
+        });
+
+        $entries = $this->makeSvc(['excluded_paths' => [
+            ['value' => '/shop', 'type' => RegexEnum::START_WITH, 'excluded_languages' => ['it']],
+        ]])->getExcludeUrls();
+
+        // null would mean "excluded in every language", French included.
+        self::assertSame([$italian], $entries[0][1]);
     }
 
     public function testGetExcludeUrlsEachEntryHasRegexAtIndexZero(): void

@@ -5,13 +5,26 @@ declare(strict_types=1);
 namespace weglot\craftweglot\services;
 
 use craft\base\Component;
+use craft\web\Request;
+use craft\web\Response;
 use weglot\craftweglot\Plugin;
 use Weglot\Vendor\Weglot\Client\Api\LanguageEntry;
 use Weglot\Vendor\Weglot\Util\Url;
+use yii\web\Cookie;
 
 class RequestUrlService extends Component
 {
+    public const PRIVATE_COOKIE_NAME = 'weglot_allow_private';
+
+    public const PRIVATE_COOKIE_LIFETIME = 86400 * 2;
+
+    private const PRIVATE_QUERY_PARAM = 'weglot-private';
+
+    private const PRIVATE_HEADER = 'Weglot-Private';
+
     private ?Url $weglotUrl = null;
+
+    private ?bool $allowedPrivate = null;
 
     private ?string $sourcePath = null;
 
@@ -71,9 +84,74 @@ class RequestUrlService extends Component
         return $path;
     }
 
+    /**
+     * Whether the current visitor may see private languages. This is a preview convenience,
+     * not access control: anyone can add the query parameter, as in the WordPress plugin.
+     */
     public function isAllowedPrivate(): bool
     {
-        return false; // TODO
+        return $this->allowedPrivate ??= $this->resolveAllowedPrivate();
+    }
+
+    /**
+     * Keeps the preview open for two days once a visitor was allowed in. Raw and readable by
+     * scripts, as the WordPress plugin's setcookie() leaves it.
+     */
+    public function rememberPrivatePreview(): void
+    {
+        $request = \Craft::$app->getRequest();
+        $response = \Craft::$app->getResponse();
+        if (!$this->isAllowedPrivate()
+            || !$request instanceof Request
+            || !$response instanceof Response
+            || $request->getRawCookies()->has(self::PRIVATE_COOKIE_NAME)
+        ) {
+            return;
+        }
+
+        $response->getRawCookies()->add(new Cookie([
+            'name' => self::PRIVATE_COOKIE_NAME,
+            'value' => 'true',
+            'expire' => time() + self::PRIVATE_COOKIE_LIFETIME,
+            'path' => '/',
+            'httpOnly' => false,
+        ]));
+    }
+
+    /**
+     * A full-page cache (Blitz, CDN) would otherwise serve a response built for a previewing
+     * visitor, private languages, slug redirects and sitemaps included, to everyone.
+     */
+    public function preventCachingPrivatePreview(Response $response): void
+    {
+        if (!$this->isAllowedPrivate()) {
+            return;
+        }
+
+        $language = Plugin::getInstance()->getLanguage();
+        if (\count($language->getDestinationLanguages(true)) > \count($language->getDestinationLanguages(false))) {
+            $response->setNoCacheHeaders();
+        }
+    }
+
+    private function resolveAllowedPrivate(): bool
+    {
+        $request = \Craft::$app->getRequest();
+        if (!$request instanceof Request || !$request->getIsSiteRequest()) {
+            return false;
+        }
+
+        if ('1' === $request->getQueryParam(self::PRIVATE_QUERY_PARAM)
+            || '1' === $request->getHeaders()->get(self::PRIVATE_HEADER)
+            // Read raw: the cookie may be set by Weglot tooling without Craft's signature.
+            || $request->getRawCookies()->has(self::PRIVATE_COOKIE_NAME)
+        ) {
+            return true;
+        }
+
+        $user = \Craft::$app->getUser();
+
+        return $user->getIsAdmin() || $user->checkPermission('accessCp');
     }
 
     /**

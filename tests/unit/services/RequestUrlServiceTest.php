@@ -90,7 +90,7 @@ final class RequestUrlServiceTest extends TestCase
             }
 
             /** @return LanguageEntry[] */
-            public function getDestinationLanguages(): array
+            public function getDestinationLanguages(?bool $allowPrivate = null): array
             {
                 return $this->destinations;
             }

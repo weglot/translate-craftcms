@@ -140,12 +140,16 @@ class LanguageService extends Component
     }
 
     /**
+     * Destination languages visible to the current viewer: private languages are left out
+     * unless `$allowPrivate` is true, or, when it is null, the request may preview them.
+     *
      * @return LanguageEntry[]
      *
      * @throws \Exception
      */
-    public function getDestinationLanguages(): array
+    public function getDestinationLanguages(?bool $allowPrivate = null): array
     {
+        $allowPrivate ??= Plugin::getInstance()->getRequestUrlService()->isAllowedPrivate();
         $destinationLanguages = [];
         $optionService = Plugin::getInstance()->getOption();
 
@@ -153,7 +157,7 @@ class LanguageService extends Component
         if (\is_array($destOption) && [] !== $destOption) {
             foreach ($destOption as $langConfig) {
                 $code = (string) ($langConfig['language_to'] ?? '');
-                if ('' === $code) {
+                if ('' === $code || (!$allowPrivate && !$this->isPublicLanguageConfig($langConfig))) {
                     continue;
                 }
                 $entry = $this->getLanguageFromInternal($code);
@@ -179,6 +183,9 @@ class LanguageService extends Component
                         $codes = array_merge($codes, $parts);
                     }
                 } elseif (\is_array($item)) {
+                    if (!$allowPrivate && !$this->isPublicLanguageConfig($item)) {
+                        continue;
+                    }
                     $code = (string) ($item['language_to'] ?? $item['code'] ?? '');
                     if ('' !== $code) {
                         $codes[] = $code;
@@ -200,6 +207,21 @@ class LanguageService extends Component
         }
 
         return $destinationLanguages;
+    }
+
+    /**
+     * `enabled` wins over `public`, as in the WordPress plugin. Only an explicit false value
+     * makes a language private: a payload without either flag must not hide every language.
+     *
+     * @param array<mixed> $languageConfig
+     */
+    private function isPublicLanguageConfig(array $languageConfig): bool
+    {
+        $flag = \array_key_exists('enabled', $languageConfig)
+            ? $languageConfig['enabled']
+            : ($languageConfig['public'] ?? null);
+
+        return !\in_array($flag, [false, 0, '0'], true);
     }
 
     /**

@@ -417,7 +417,7 @@ final class SlugV2ServiceTest extends TestCase
                 parent::__construct();
             }
 
-            public function getDestinationLanguages(): array
+            public function getDestinationLanguages(?bool $allowPrivate = null): array
             {
                 return $this->test->destinationLanguages();
             }
