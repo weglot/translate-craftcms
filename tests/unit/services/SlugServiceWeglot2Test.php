@@ -19,6 +19,9 @@ final class SlugServiceWeglot2Test extends TestCase
 
     private int $weglot2Calls = 0;
 
+    /** @var list<list<string>> languages each Weglot 2 lookup asked for */
+    private array $requestedLanguages = [];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -26,8 +29,10 @@ final class SlugServiceWeglot2Test extends TestCase
         \Craft::$app->getCache()->flush();
 
         $calls = &$this->weglot2Calls;
-        Plugin::getInstance()->set('slugV2', new class($calls) extends SlugV2Service {
-            public function __construct(private int &$calls)
+        $requested = &$this->requestedLanguages;
+        Plugin::getInstance()->set('slugV2', new class($calls, $requested) extends SlugV2Service {
+            /** @param list<list<string>> $requested */
+            public function __construct(private int &$calls, private array &$requested)
             {
                 parent::__construct();
             }
@@ -35,8 +40,9 @@ final class SlugServiceWeglot2Test extends TestCase
             public function getSlugMaps(string $apiKey, array $externalCodes): array
             {
                 ++$this->calls;
+                $this->requested = [...$this->requested, array_values($externalCodes)];
 
-                return [
+                return array_intersect_key([
                     'fr' => [
                         'forward' => ['guestbook' => 'livre-de-bronze', 'contact' => 'contact-c-fr', 'blog' => 'blog-fr'],
                         'reverse' => ['livre-de-bronze' => 'guestbook', 'contact-c-fr' => 'contact', 'blog-fr' => 'blog'],
@@ -47,7 +53,7 @@ final class SlugServiceWeglot2Test extends TestCase
                             'contact' => 'livre-de-bronze',
                         ],
                     ],
-                ];
+                ], array_flip(array_map(strtolower(...), $externalCodes)));
             }
         });
     }
@@ -61,6 +67,20 @@ final class SlugServiceWeglot2Test extends TestCase
         Plugin::getInstance()->getTypedSettings()->enableTranslatedSlugs = true;
         \Craft::$app->getCache()->flush();
         parent::tearDown();
+    }
+
+    public function testOneLanguageLookupsReadOnlyThatLanguage(): void
+    {
+        $service = new SlugService();
+
+        self::assertSame('livre-de-bronze', $service->translateSlug(self::V2_KEY, ['fr', 'de'], 'fr', 'guestbook'));
+        self::assertSame('guestbook', $service->getInternalPathIfTranslatedSlug(self::V2_KEY, ['fr', 'de'], 'FR', 'livre-de-bronze'));
+        self::assertSame('livre-de-bronze', $service->getRedirectPathIfUntranslated(self::V2_KEY, ['fr', 'de'], 'fr', 'guestbook'));
+        self::assertSame('livre-de-bronze', $service->getRedirectPathIfFormerSlug(self::V2_KEY, ['fr', 'de'], 'fr', 'livre-dargent'));
+        // A language the caller did not list stays unresolved, as when every language was read.
+        self::assertNull($service->translateSlug(self::V2_KEY, ['de'], 'fr', 'guestbook'));
+
+        self::assertSame([['fr'], ['fr'], ['fr'], ['fr'], []], $this->requestedLanguages);
     }
 
     public function testWeglot2KeyUsesOnlyTheWeglot2SlugsAndIgnoresLeftoverWeglot1Ones(): void

@@ -28,6 +28,8 @@ class RequestUrlService extends Component
 
     private ?string $sourcePath = null;
 
+    private ?Url $sourceWeglotUrl = null;
+
     public function getFullUrl(bool $useForwardedHost = false): string
     {
         return \Craft::$app->getRequest()->getAbsoluteUrl();
@@ -285,6 +287,25 @@ class RequestUrlService extends Component
         }
 
         return $this->getSourceUrl();
+    }
+
+    /**
+     * The current page's Url object on its source-language path. Exclusion rules are written on
+     * source paths, so a page reached through its translated slugs is checked through this one,
+     * never through getWeglotUrl(), whose path is the translated one.
+     */
+    public function getSourceWeglotUrl(): Url
+    {
+        if (!$this->isOnTranslatedPage()) {
+            return $this->getWeglotUrl();
+        }
+
+        return $this->sourceWeglotUrl ??= $this->createUrlObject($this->getSourceUrl());
+    }
+
+    public function isCurrentPageExcluded(LanguageEntry $language): bool
+    {
+        return !$this->getSourceWeglotUrl()->getForLanguage($language, false);
     }
 
     private function isOnTranslatedPage(): bool

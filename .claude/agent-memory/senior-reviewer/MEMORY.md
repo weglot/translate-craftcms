@@ -29,6 +29,12 @@ Review on this repo is almost entirely automated: Cursor Bugbot and codenudge co
 - [Timing guards sized to fail](timing-guards-sized-to-fail.md) — the guarded regression must blow the budget ≥ 5×; 5k entries let a quadratic rewrite pass (BUL-448).
 - [`createUrlObject()` per item](create-url-object-per-item.md) — rebuilds `getExcludeUrls()` each call, ~43 % of the per-URL sitemap cost (BUL-448).
 - [A narrowed language list widens exclusions](narrowed-language-list-widens-exclusions.md) — an unmatched `excluded_languages` code leaves `null` = every language; project-level data reads the unfiltered list (BUL-564).
+- [Component state in queue workers](component-state-in-queue-workers.md) — services are singletons under `queue/listen`; a job entry point resets per-request state (BUL-562).
+- [Lock waits share the budget](lock-waits-share-the-budget.md) — per-resource `acquire($lock, N)` in a loop adds up; wait `deadline - now` (BUL-562).
+- [A WAITING Craft job blocks the runner](waiting-craft-job-blocks-runner.md) — without a worker only the pushing HTML response starts one; re-push a job left waiting (BUL-562).
+- [`Cache::exists()` ignores dependencies](cache-exists-ignores-dependencies.md) — a TagDependency-invalidated entry still exists; hints only (BUL-562).
+- [RequestUrlService stubs miss a new accessor](request-url-stubs-miss-new-accessor.md) — `getWeglotUrl()`-only stubs run real code once a decision moves to a new method; run touched classes alone.
+- [Removed call leaves vacuous tests](removed-call-leaves-vacuous-tests.md) — tests and stub flags built on a dropped call keep passing for the wrong reason.
 
 ## Reusable verdicts (don't re-raise at the same severity)
 

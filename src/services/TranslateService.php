@@ -99,7 +99,7 @@ class TranslateService extends Component
         $currentLanguage = $this->requestUrlService->getCurrentLanguage();
         $type = $this->getContentType($html);
 
-        if (!$this->requestUrlService->getWeglotUrl()->getForLanguage($currentLanguage, false)
+        if ($this->requestUrlService->isCurrentPageExcluded($currentLanguage)
              || $originalLanguage->getInternalCode() === $currentLanguage->getInternalCode()) {
             if ('xml' === $type || 'json' === $type) {
                 return $html;
@@ -162,10 +162,10 @@ class TranslateService extends Component
         $html = preg_replace('/<link\b[^>]*\brel=(?:"|\')?canonical(?:"|\')?[^>]*>/i', '', $html);
         $weglotUrl = $this->requestUrlService->getWeglotUrl();
 
-        $canonicalUrl = $weglotUrl->getForLanguage($currentLanguage, false);
-        if (!$canonicalUrl) {
-            $canonicalUrl = $weglotUrl->getForLanguage($originalLanguage, true);
-        }
+        // An excluded page is served as its source page, wherever it was reached from.
+        $canonicalUrl = $this->requestUrlService->isCurrentPageExcluded($currentLanguage)
+            ? $this->requestUrlService->getSourceUrl()
+            : $weglotUrl->getForLanguage($currentLanguage, true);
         if (\is_string($canonicalUrl) && '' !== $canonicalUrl) {
             // Same full-page cache leak as the switcher links, and the canonical is read by crawlers.
             $canonicalUrl = HelperQueryString::removeTrackingParamsFromUrl($canonicalUrl);

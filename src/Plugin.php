@@ -300,6 +300,8 @@ class Plugin extends BasePlugin
             View::EVENT_BEGIN_PAGE, // ou View::EVENT_HEAD si nécessaire
             function () {
                 Plugin::getInstance()->getHrefLangService()->injectHrefLangTags();
+                // After hreflang, which reads every language's slugs.
+                Plugin::getInstance()->getSlugV2()->pushPendingRefresh();
                 Plugin::getInstance()->getOption()->generateWeglotData();
                 Plugin::getInstance()->getDynamics()->addDynamics();
                 $this->getFrontEndScripts()->injectSwitcherAssets();
@@ -474,35 +476,38 @@ class Plugin extends BasePlugin
     }
 
     /**
+     * Applies the exclusion behaviour of the current page in a destination language, judged on its
+     * source path: a page reached through its translated slugs is excluded like its source page.
+     *
      * @param LanguageEntry $currentLanguage the language entry representing the current language being processed
+     *
+     * @return string|null the source-language URL to redirect to (REDIRECT behaviour), or null
      *
      * @throws NotFoundHttpException if the exclusion behavior is set to 'NOT_FOUND'
      */
-    public function handleExcludedUrlRedirects(LanguageEntry $currentLanguage): void
+    public function handleExcludedUrlRedirects(LanguageEntry $currentLanguage): ?string
     {
         $originalLanguage = self::getInstance()->getLanguage()->getOriginalLanguage();
 
         if (null === $originalLanguage || $originalLanguage->getInternalCode() === $currentLanguage->getInternalCode()) {
-            return;
+            return null;
         }
 
-        $weglotUrl = self::getInstance()->getRequestUrlService()->getWeglotUrl();
-        $redirectBehavior = $weglotUrl->getExcludeOption($currentLanguage, 'exclusion_behavior');
+        $requestUrlService = self::getInstance()->getRequestUrlService();
+        $behaviour = $requestUrlService->getSourceWeglotUrl()->getExcludeOption($currentLanguage, 'exclusion_behavior');
 
-        if ('NOT_FOUND' === $redirectBehavior) {
+        if ('NOT_FOUND' === $behaviour) {
             throw new NotFoundHttpException();
         }
 
-        if (\is_string($redirectBehavior) && '' !== $redirectBehavior) {
-            $isUrlExcluded = !$weglotUrl->getForLanguage($currentLanguage, false);
-            if ($isUrlExcluded) {
-                $originalLanguageUrl = $weglotUrl->getForLanguage($originalLanguage);
-                if (\is_string($originalLanguageUrl) && '' !== $originalLanguageUrl) {
-                    \Craft::$app->getResponse()->redirect($originalLanguageUrl, 301)->send();
-                    exit;
-                }
-            }
+        // The scoped Url answers true for REDIRECT, false for NOT_TRANSLATED, and only for a
+        // language an exclusion rule matched.
+        if (true !== $behaviour) {
+            return null;
         }
+
+        // Encoded and with its query string, unlike the Url object's decoded path.
+        return $requestUrlService->getSourceUrl();
     }
 
     /**
