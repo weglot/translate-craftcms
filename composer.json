@@ -10,6 +10,7 @@
     "php": ">=8.2",
     "ext-libxml": "*",
     "ext-simplexml": "*",
+    "ext-zlib": "*",
     "craftcms/cms": "^5.8.0",
     "guzzlehttp/guzzle": "^7.10",
     "yiisoft/yii2": "^2.0"

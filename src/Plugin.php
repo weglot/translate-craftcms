@@ -300,6 +300,8 @@ class Plugin extends BasePlugin
             View::EVENT_BEGIN_PAGE, // ou View::EVENT_HEAD si nécessaire
             function () {
                 Plugin::getInstance()->getHrefLangService()->injectHrefLangTags();
+                // After hreflang, which reads every language's slugs.
+                Plugin::getInstance()->getSlugV2()->pushPendingRefresh();
                 Plugin::getInstance()->getOption()->generateWeglotData();
                 Plugin::getInstance()->getDynamics()->addDynamics();
                 $this->getFrontEndScripts()->injectSwitcherAssets();
