@@ -27,7 +27,6 @@ Not enforced by any tool:
 | Where | Breaks | Status |
 |---|---|---|
 | `src/services/RedirectService.php:23-33,123` | reads `$_SERVER['HTTP_ACCEPT_LANGUAGE']` / `HTTP_CF_IPCOUNTRY` directly | open; fix with `getRequest()->getHeaders()` in its own PR |
-| `src/Plugin.php:174-181`, `src/models/Settings.php:68` | French source strings in `\Craft::t()` / log messages | open |
 
 The English AI-disclaimer text in `TranslateService::injectAiDisclaimer()` is deliberate, not debt: it is injected before `$parser->translate()`, so Weglot translates it, and it is appended to the target's last text node with no wrapper, as the WordPress plugin does (`add_ai_disclaimer()`). It stays English inside an excluded block and is sent as source text when `languageFrom` is not `en`.
 

@@ -35,6 +35,8 @@ Review on this repo is almost entirely automated: Cursor Bugbot and codenudge co
 - [`Cache::exists()` ignores dependencies](cache-exists-ignores-dependencies.md) — a TagDependency-invalidated entry still exists; hints only (BUL-562).
 - [RequestUrlService stubs miss a new accessor](request-url-stubs-miss-new-accessor.md) — `getWeglotUrl()`-only stubs run real code once a decision moves to a new method; run touched classes alone.
 - [Removed call leaves vacuous tests](removed-call-leaves-vacuous-tests.md) — tests and stub flags built on a dropped call keep passing for the wrong reason.
+- [CP JS translations must be registered](cp-js-translations-registered.md) — `Craft.t('weglot', …)` stays English unless `AdminAsset::JS_TRANSLATIONS` lists the key.
+- [`registerTranslations()` skips the source language](register-translations-skips-source-language.md) — test JS translation registration in `fr`, never `en-US`.
 
 ## Reusable verdicts (don't re-raise at the same severity)
 
@@ -48,3 +50,4 @@ Add a verdict here only when the dev states why a finding is rejected or accepte
 
 - [Check the Craft floor on a lock bump](craft-floor-check-on-lock-bump.md) — CI only tests the locked Craft; run 5.8.0 in a throwaway copy (#69 baseline).
 - [Compare against `origin/master`](compare-against-origin-master.md) — local `master` is often stale and inflates the diff.
+- [PHPStan: full run only](phpstan-full-run-only.md) — a path-scoped run reports false "severe errors"; only the config run is evidence.
