@@ -694,13 +694,15 @@ class SlugV2Service extends Component
 
     /**
      * Compressed: a language of 54k slugs is ~3.8 MB serialized, ~0.4 MB compressed, which fits the
-     * default limits of database and memcached caches.
+     * default limits of database and memcached caches. JSON, not serialize(): nothing to instantiate
+     * on read. A slug decoded from an invalid percent-sequence is not UTF-8 and is substituted rather
+     * than failing the whole language; it could never match a request path anyway.
      *
      * @param array<string, mixed> $value
      */
     private function compress(array $value): string
     {
-        return (string) gzcompress(serialize($value));
+        return (string) gzcompress((string) json_encode($value, \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES | \JSON_INVALID_UTF8_SUBSTITUTE));
     }
 
     /**
@@ -711,11 +713,11 @@ class SlugV2Service extends Component
         if (!\is_string($payload)) {
             return null;
         }
-        $serialized = @gzuncompress($payload);
-        if (false === $serialized) {
+        $json = @gzuncompress($payload);
+        if (false === $json) {
             return null;
         }
-        $value = unserialize($serialized, ['allowed_classes' => false]);
+        $value = json_decode($json, true);
 
         /* @var array<string, mixed>|null */
         return \is_array($value) ? $value : null;

@@ -285,6 +285,31 @@ final class SlugV2ServiceTest extends TestCase
         self::assertSame(['ancien' => 'equipe'], $maps['fr']['redirects']);
     }
 
+    public function testCachedSlugsAreReadBackWithTheirNumericKeys(): void
+    {
+        $this->service([
+            $this->ok(['about' => 'a-propos', '2024' => 'archives-2024'], ['ancien' => 'a-propos'], 2),
+            $this->ok(['team' => 'equipe']),
+        ])->getSlugMaps(self::API_KEY, ['fr']);
+
+        $maps = $this->service([])->getSlugMaps(self::API_KEY, ['fr']);
+
+        self::assertCount(2, $this->requests);
+        self::assertSame(['about', 2024, 'team'], array_keys($maps['fr']['forward']));
+        self::assertSame('2024', $maps['fr']['reverse']['archives-2024']);
+        self::assertSame(['ancien' => 'a-propos'], $maps['fr']['redirects']);
+    }
+
+    public function testInvalidUtf8SlugDoesNotLoseTheLanguage(): void
+    {
+        $this->service([$this->ok(['about' => 'a-propos', 'broken' => 'cass%FF'])])->getSlugMaps(self::API_KEY, ['fr']);
+
+        $maps = $this->service([])->getSlugMaps(self::API_KEY, ['fr']);
+
+        self::assertCount(1, $this->requests);
+        self::assertSame('a-propos', $maps['fr']['forward']['about'] ?? null);
+    }
+
     public function testNullNextPageCompletesTheLanguage(): void
     {
         $maps = $this->service([$this->ok(['about' => 'a-propos'], [], null, true)])->getSlugMaps(self::API_KEY, ['fr']);
