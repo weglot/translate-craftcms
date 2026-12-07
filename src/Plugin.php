@@ -173,14 +173,14 @@ class Plugin extends BasePlugin
 
                     \Craft::$app->getSession()->set('weglot_show_first_settings_popup', true);
                 }
-                \Craft::$app->getSession()->setNotice(\Craft::t('weglot', 'Paramètres Weglot synchronisés avec succès.'));
+                \Craft::$app->getSession()->setNotice(\Craft::t('weglot', 'Weglot settings synchronized successfully.'));
             } else {
                 $code = $result['code'] ?? 'unknown';
-                \Craft::$app->getSession()->setError(\Craft::t('weglot', 'Échec de la synchronisation Weglot ({code}).', ['code' => $code]));
+                \Craft::$app->getSession()->setError(\Craft::t('weglot', 'Weglot synchronization failed ({code}).', ['code' => $code]));
             }
         } catch (\Throwable $e) {
-            \Craft::error('Synchronisation Weglot après sauvegarde: '.$e->getMessage(), __METHOD__);
-            \Craft::$app->getSession()->setError(\Craft::t('weglot', 'Erreur lors de la synchronisation Weglot.'));
+            \Craft::error('Weglot synchronization after saving settings failed: '.$e->getMessage(), __METHOD__);
+            \Craft::$app->getSession()->setError(\Craft::t('weglot', 'Error while synchronizing Weglot.'));
         } finally {
             self::$savingSettings = false;
         }

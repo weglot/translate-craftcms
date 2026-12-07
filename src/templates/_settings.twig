@@ -5,7 +5,7 @@
    overrides it so saving keeps the user on the Weglot settings page. #}
 {{ redirectInput('settings/plugins/weglot') }}
 
-<h1>General</h1>
+<h1>{{ "General"|t('weglot') }}</h1>
 {% import '_includes/forms.twig' as forms %}
 {% set weglotPlugin = craft.app.plugins.getPlugin('weglot') %}
 
@@ -103,11 +103,11 @@
                                 height="32"
                                 alt=""/>
                             <div class="wrapper-card-text">
-                                <div class="card-title">Translation list</div>
-                                <div class="card-desc">Edit translations</div>
+                                <div class="card-title">{{ "Translation list"|t('weglot') }}</div>
+                                <div class="card-desc">{{ "Edit translations"|t('weglot') }}</div>
                             </div>
                         </div>
-                        <span class="btn-link">Go to Dashboard</span>
+                        <span class="btn-link">{{ "Go to Dashboard"|t('weglot') }}</span>
                     </div>
                 </a>
 
@@ -121,11 +121,11 @@
                                 height="32"
                                 alt=""/>
                             <div class="wrapper-card-text">
-                                <div class="card-title">Translation Exclusions</div>
-                                <div class="card-desc">Choose pages or blocks to exclude from translation</div>
+                                <div class="card-title">{{ "Translation Exclusions"|t('weglot') }}</div>
+                                <div class="card-desc">{{ "Choose pages or blocks to exclude from translation"|t('weglot') }}</div>
                             </div>
                         </div>
-                        <span class="btn-link">Go to Dashboard</span>
+                        <span class="btn-link">{{ "Go to Dashboard"|t('weglot') }}</span>
                     </div>
                 </a>
                 {% else %}
@@ -138,11 +138,11 @@
                                 height="32"
                                 alt=""/>
                             <div class="wrapper-card-text">
-                                <div class="card-title">Block exclusion</div>
-                                <div class="card-desc">Choose blocks to exclude via css selector</div>
+                                <div class="card-title">{{ "Block exclusion"|t('weglot') }}</div>
+                                <div class="card-desc">{{ "Choose blocks to exclude via css selector"|t('weglot') }}</div>
                             </div>
                         </div>
-                        <span class="btn-link">Go to Dashboard</span>
+                        <span class="btn-link">{{ "Go to Dashboard"|t('weglot') }}</span>
                     </div>
                 </a>
 
@@ -157,11 +157,11 @@
                                 height="32"
                                 alt=""/>
                             <div class="wrapper-card-text">
-                                <div class="card-title">URL exclusion</div>
-                                <div class="card-desc">Choose words, pages or lang to exclude</div>
+                                <div class="card-title">{{ "URL exclusion"|t('weglot') }}</div>
+                                <div class="card-desc">{{ "Choose words, pages or lang to exclude"|t('weglot') }}</div>
                             </div>
                         </div>
-                        <span class="btn-link">Go to Dashboard</span>
+                        <span class="btn-link">{{ "Go to Dashboard"|t('weglot') }}</span>
                     </div>
                 </a>
 
@@ -175,11 +175,11 @@
                                 height="32"
                                 alt=""/>
                             <div class="wrapper-card-text">
-                                <div class="card-title">Visual Editor</div>
-                                <div class="card-desc">Custom easily your translations</div>
+                                <div class="card-title">{{ "Visual Editor"|t('weglot') }}</div>
+                                <div class="card-desc">{{ "Easily customize your translations"|t('weglot') }}</div>
                             </div>
                         </div>
-                        <span class="btn-link">Go to Dashboard</span>
+                        <span class="btn-link">{{ "Go to Dashboard"|t('weglot') }}</span>
                     </div>
                 </a>
                 {% endif %}
@@ -194,11 +194,11 @@
                                 height="32"
                                 alt=""/>
                             <div class="wrapper-card-text">
-                                <div class="card-title">Switcher Editor</div>
-                                <div class="card-desc">Custom easily your switcher(s)</div>
+                                <div class="card-title">{{ "Switcher Editor"|t('weglot') }}</div>
+                                <div class="card-desc">{{ "Easily customize your language switcher(s)"|t('weglot') }}</div>
                             </div>
                         </div>
-                        <span class="btn-link">Go to Dashboard</span>
+                        <span class="btn-link">{{ "Go to Dashboard"|t('weglot') }}</span>
                     </div>
                 </a>
 
@@ -212,18 +212,18 @@
                                 height="32"
                                 alt=""/>
                             <div class="wrapper-card-text">
-                                <div class="card-title">Language model</div>
-                                <div class="card-desc">Personalize tone for better translations</div>
+                                <div class="card-title">{{ "Language model"|t('weglot') }}</div>
+                                <div class="card-desc">{{ "Personalize tone for better translations"|t('weglot') }}</div>
                             </div>
                         </div>
-                        <span class="btn-link">Go to Dashboard</span>
+                        <span class="btn-link">{{ "Go to Dashboard"|t('weglot') }}</span>
                     </div>
                 </a>
 
             </div>
         {% endif %}
     {% endif %}
-    <h2>Dynamics</h2>
+    <h2>{{ "Dynamics"|t('weglot') }}</h2>
 
     {{ forms.lightswitchField({
         label: 'Enable dynamics'|t('weglot'),
@@ -233,7 +233,7 @@
         on: settings.enableDynamics ?? false
     }) }}
 
-    <h2>Integrations</h2>
+    <h2>{{ "Integrations"|t('weglot') }}</h2>
 
     {{ forms.lightswitchField({
         label: 'Enable Algolia Integration'|t('weglot'),
@@ -280,9 +280,9 @@
                 <span aria-hidden="true">×</span>
             </button>
             <h3 class="weglot-box--title">{{ 'Well done! Your website is now multilingual.'|t('weglot') }}</h3>
-            <p class="weglot-box--text">{{ 'Go on your website, there is a language switcher bottom right. Try it :)'|t('weglot') }}</p>
+            <p class="weglot-box--text">{{ 'Go to your website: there is a language switcher at the bottom right. Try it!'|t('weglot') }}</p>
             <a class="btn submit" href="{{ frontPageUrl }}" target="_blank" rel="noopener">
-                {{ 'Go on my front page.'|t('weglot') }}
+                {{ 'Go to my front page'|t('weglot') }}
             </a>
             <p class="weglot-box--subtext">{{ 'Next step, customize the language button as you want and manually edit your translations directly in your Weglot account.'|t('weglot') }}</p>
         </div>

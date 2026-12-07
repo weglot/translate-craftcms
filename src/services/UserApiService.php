@@ -45,7 +45,7 @@ class UserApiService extends Component
     public function getUserInfo(string $apiKey): array
     {
         if ('' === $apiKey || '0' === $apiKey) {
-            return ['error' => true, 'message' => 'API key cannot be empty.'];
+            return ['error' => true, 'message' => \Craft::t('weglot', 'API key cannot be empty.')];
         }
 
         $url = \sprintf('%s/project-settings', HelperApi::getApiUrl());
@@ -150,11 +150,11 @@ class UserApiService extends Component
         $decoded = json_decode($contents, true);
 
         if (\JSON_ERROR_NONE !== json_last_error() || !\is_array($decoded)) {
-            return ['error' => true, 'message' => 'Invalid JSON response from API.'];
+            return ['error' => true, 'message' => \Craft::t('weglot', 'Invalid JSON response from API.')];
         }
 
         if (isset($decoded['succeeded']) && 1 !== $decoded['succeeded']) {
-            return ['error' => true, 'message' => $decoded['error'] ?? 'Invalid API Key.'];
+            return ['error' => true, 'message' => $decoded['error'] ?? \Craft::t('weglot', 'Invalid API Key.')];
         }
 
         return $decoded;
@@ -177,9 +177,12 @@ class UserApiService extends Component
             $statusCode = $e->getResponse()->getStatusCode();
             $reason = $e->getResponse()->getReasonPhrase();
 
-            return ['error' => true, 'message' => \sprintf('API request failed with status %d: %s', $statusCode, $reason)];
+            return ['error' => true, 'message' => \Craft::t('weglot', 'API request failed with status {status}: {reason}', [
+                'status' => $statusCode,
+                'reason' => $reason,
+            ])];
         }
 
-        return ['error' => true, 'message' => 'API request failed.'];
+        return ['error' => true, 'message' => \Craft::t('weglot', 'API request failed.')];
     }
 }

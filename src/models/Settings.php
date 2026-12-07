@@ -72,8 +72,8 @@ class Settings extends Model
                 $this->addError($attribute, (string) $message);
             }
         } catch (\Throwable $e) {
-            \Craft::error('Erreur de validation de la clé API Weglot: '.$e->getMessage(), __METHOD__);
-            $this->addError($attribute, \Craft::t('weglot', '- **Could not validate the API key at this time.**'));
+            \Craft::error('Weglot API key validation error: '.$e->getMessage(), __METHOD__);
+            $this->addError($attribute, \Craft::t('weglot', 'Could not validate the API key at this time.'));
         }
     }
 }
