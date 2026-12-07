@@ -169,7 +169,7 @@ class SlugService extends Component
             return null;
         }
 
-        $maps = $this->getSlugMapsFromCacheWithApiKey($apiKey, $destinationLanguages);
+        $maps = $this->getSlugMapsFromCacheWithApiKey($apiKey, $this->lookupLanguages($apiKey, $destinationLanguages, $languageTo));
         $forward = $maps[$languageTo]['forward'] ?? null;
         if (!\is_array($forward)) {
             return null;
@@ -193,7 +193,7 @@ class SlugService extends Component
             return null;
         }
 
-        $maps = $this->getSlugMapsFromCacheWithApiKey($apiKey, $destinationLanguages);
+        $maps = $this->getSlugMapsFromCacheWithApiKey($apiKey, $this->lookupLanguages($apiKey, $destinationLanguages, $languageTo));
         $forward = $maps[$languageTo]['forward'] ?? null;
         if (!\is_array($forward)) {
             return null;
@@ -224,13 +224,30 @@ class SlugService extends Component
             return null;
         }
 
-        $maps = $this->getSlugMapsFromCacheWithApiKey($apiKey, $destinationLanguages);
+        $maps = $this->getSlugMapsFromCacheWithApiKey($apiKey, $this->lookupLanguages($apiKey, $destinationLanguages, $languageTo));
         $redirects = $maps[$languageTo]['redirects'] ?? [];
         if ([] === $redirects) {
             return null;
         }
 
         return $this->translatePathSegments($requestedPath, $redirects);
+    }
+
+    /**
+     * Weglot 2 loads each language on its own, so a lookup in one language need not read the
+     * others; the Weglot 1 cache is keyed on the whole language set, which must not change.
+     *
+     * @param array<int,string> $destinationLanguages
+     *
+     * @return array<int,string>
+     */
+    private function lookupLanguages(string $apiKey, array $destinationLanguages, string $languageTo): array
+    {
+        if (!HelperApi::isV2ApiKey($apiKey)) {
+            return $destinationLanguages;
+        }
+
+        return \in_array($languageTo, array_map(strtolower(...), $destinationLanguages), true) ? [$languageTo] : [];
     }
 
     /**
@@ -268,7 +285,7 @@ class SlugService extends Component
             return null;
         }
 
-        $maps = $this->getSlugMapsFromCacheWithApiKey($apiKey, $destinationLanguages);
+        $maps = $this->getSlugMapsFromCacheWithApiKey($apiKey, $this->lookupLanguages($apiKey, $destinationLanguages, $languageTo));
         $reverse = $maps[$languageTo]['reverse'] ?? null;
         if (!\is_array($reverse)) {
             return null;
@@ -350,7 +367,7 @@ class SlugService extends Component
             return $url;
         }
 
-        $maps = $this->getSlugMapsFromCacheWithApiKey($apiKey, $destinationLanguages);
+        $maps = $this->getSlugMapsFromCacheWithApiKey($apiKey, $this->lookupLanguages($apiKey, $destinationLanguages, $languageToExternal));
         $forward = $maps[$languageToExternal]['forward'] ?? null;
         if (!\is_array($forward)) {
             return $url;
