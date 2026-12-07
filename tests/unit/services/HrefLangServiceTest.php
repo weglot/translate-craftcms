@@ -79,14 +79,12 @@ final class HrefLangServiceTest extends TestCase
     /**
      * Build a RequestUrlService stub with full control over every value read
      * by generateHrefLangTags():
-     *   - isEligibleUrl() → $eligible (non-empty = eligible)
      *   - getCurrentLanguage() → $currentLang
-     *   - getWeglotUrl()->getAllUrls() → $allUrls.
+     *   - getSourceWeglotUrl()->getAllUrls() → $allUrls (via getWeglotUrl(), the page being untranslated).
      *
      * @param array<int, array{language: LanguageEntry, url: string, excluded: bool, exclusion_behavior: string, language_button_displayed: bool}> $allUrls
      */
     private function injectRequestUrlStub(
-        bool $eligible,
         ?LanguageEntry $currentLang,
         array $allUrls = [],
     ): void {
@@ -113,9 +111,8 @@ final class HrefLangServiceTest extends TestCase
             }
         };
 
-        $stub = new class($eligible, $currentLang, $urlStub) extends RequestUrlService {
+        $stub = new class($currentLang, $urlStub) extends RequestUrlService {
             public function __construct(
-                private readonly bool $isEligible,
                 private readonly ?LanguageEntry $currentLanguage,
                 private readonly Url $urlObject,
             ) {
@@ -125,11 +122,6 @@ final class HrefLangServiceTest extends TestCase
             public function getFullUrl(bool $useForwardedHost = false): string
             {
                 return 'https://example.com/page';
-            }
-
-            public function isEligibleUrl(string $url): array
-            {
-                return $this->isEligible ? ['fr'] : [];
             }
 
             public function getCurrentLanguage(): ?LanguageEntry
@@ -260,36 +252,41 @@ final class HrefLangServiceTest extends TestCase
     // generateHrefLangTags
     // -------------------------------------------------------------------------
 
-    public function testGenerateReturnsNewlineOnlyWhenUrlIsNotEligible(): void
-    {
-        $this->injectRequestUrlStub(eligible: false, currentLang: null);
-
-        self::assertSame("\n", $this->service->generateHrefLangTags());
-    }
-
     public function testGenerateReturnsNewlineOnlyWhenAllUrlsIsEmpty(): void
     {
-        $this->injectRequestUrlStub(eligible: true, currentLang: null, allUrls: []);
+        $this->injectRequestUrlStub(currentLang: null, allUrls: []);
 
         self::assertSame("\n", $this->service->generateHrefLangTags());
     }
 
     public function testGenerateSkipsExcludedUrls(): void
     {
-        $this->injectRequestUrlStub(eligible: true, currentLang: null, allUrls: [
+        $this->injectRequestUrlStub(currentLang: null, allUrls: [
             $this->urlEntry('https://example.com/en', $this->langEntry('en', 'en'), false),
             $this->urlEntry('https://example.com/fr', $this->langEntry('fr', 'fr'), true),
+            $this->urlEntry('https://example.com/de', $this->langEntry('de', 'de'), false),
         ]);
 
         $output = $this->service->generateHrefLangTags();
 
         self::assertStringContainsString('href="https://example.com/en"', $output);
+        self::assertStringContainsString('href="https://example.com/de"', $output);
         self::assertStringNotContainsString('href="https://example.com/fr"', $output);
+    }
+
+    public function testGenerateAnnouncesNothingWhenEveryDestinationIsExcluded(): void
+    {
+        $this->injectRequestUrlStub(currentLang: null, allUrls: [
+            $this->urlEntry('https://example.com/en', $this->langEntry('en', 'en'), false),
+            $this->urlEntry('https://example.com/fr', $this->langEntry('fr', 'fr'), true),
+        ]);
+
+        self::assertSame("\n", $this->service->generateHrefLangTags());
     }
 
     public function testGenerateProducesOneLinkTagPerNonExcludedLanguage(): void
     {
-        $this->injectRequestUrlStub(eligible: true, currentLang: null, allUrls: [
+        $this->injectRequestUrlStub(currentLang: null, allUrls: [
             $this->urlEntry('https://example.com/en', $this->langEntry('en', 'en'), false),
             $this->urlEntry('https://example.com/fr', $this->langEntry('fr', 'fr'), false),
             $this->urlEntry('https://example.com/de', $this->langEntry('de', 'de'), false),
@@ -303,7 +300,7 @@ final class HrefLangServiceTest extends TestCase
     public function testGenerateLeavesOutPrivateLanguagesEvenForAPreviewingVisitor(): void
     {
         // The request URL lists every language, as it does for a visitor allowed to preview.
-        $this->injectRequestUrlStub(eligible: true, currentLang: null, allUrls: [
+        $this->injectRequestUrlStub(currentLang: null, allUrls: [
             $this->urlEntry('https://example.com/en', $this->langEntry('en', 'en'), false),
             $this->urlEntry('https://example.com/fr', $this->langEntry('fr', 'fr'), false),
             $this->urlEntry('https://example.com/it', $this->langEntry('it', 'it'), false),
@@ -336,7 +333,7 @@ final class HrefLangServiceTest extends TestCase
     {
         // Internal code is 'zh', external (BCP-47) code is 'zh-TW' — the tag
         // must expose the external code, not the internal one.
-        $this->injectRequestUrlStub(eligible: true, currentLang: null, allUrls: [
+        $this->injectRequestUrlStub(currentLang: null, allUrls: [
             $this->urlEntry('https://example.com/zh-tw', $this->langEntry('zh', 'zh-TW'), false),
         ]);
 
@@ -348,7 +345,7 @@ final class HrefLangServiceTest extends TestCase
 
     public function testGenerateEscapesSpecialCharactersInHref(): void
     {
-        $this->injectRequestUrlStub(eligible: true, currentLang: null, allUrls: [
+        $this->injectRequestUrlStub(currentLang: null, allUrls: [
             $this->urlEntry('https://example.com/page?a=1&b=2', $this->langEntry('fr', 'fr'), false),
         ]);
 
@@ -361,7 +358,7 @@ final class HrefLangServiceTest extends TestCase
 
     public function testGenerateLinkTagHasCorrectStructure(): void
     {
-        $this->injectRequestUrlStub(eligible: true, currentLang: null, allUrls: [
+        $this->injectRequestUrlStub(currentLang: null, allUrls: [
             $this->urlEntry('https://example.com/fr', $this->langEntry('fr', 'fr'), false),
         ]);
 
@@ -447,8 +444,8 @@ final class HrefLangServiceTest extends TestCase
 
     public function testGenerateEscapesQuotesAndAngleBracketsInHref(): void
     {
-        $this->injectRequestUrlStub(eligible: true, currentLang: null, allUrls: [
-            $this->urlEntry('https://example.com/a"b<c', $this->langEntry('en', 'en'), false),
+        $this->injectRequestUrlStub(currentLang: null, allUrls: [
+            $this->urlEntry('https://example.com/a"b<c', $this->langEntry('fr', 'fr'), false),
         ]);
 
         $output = $this->service->generateHrefLangTags();
@@ -456,7 +453,7 @@ final class HrefLangServiceTest extends TestCase
         self::assertStringContainsString('href="https://example.com/a&quot;b&lt;c"', $output);
     }
 
-    public function testExclusionFlagsComeFromTheRequestedUrl(): void
+    public function testExclusionRulesOnTheSourcePathApplyToATranslatedSlugUrl(): void
     {
         $fr = $this->langEntry('fr', 'fr');
         $it = $this->langEntry('it', 'it');
@@ -464,7 +461,28 @@ final class HrefLangServiceTest extends TestCase
             'fr' => ['guestbook' => 'livre-d-or'],
             'it' => ['guestbook' => 'libro-degli-ospiti'],
         ]);
-        // Matches the requested (translated) path only, never the source one.
+        // Written on the source path, limited to French, and requested through the Italian slug.
+        $this->injectRealRequestUrl(
+            'https://example.com/it/libro-degli-ospiti/',
+            [$fr, $it],
+            [],
+            [[new Regex(RegexEnum::START_WITH, '/guestbook'), [$fr]]],
+        );
+
+        $output = $this->service->generateHrefLangTags();
+
+        self::assertStringNotContainsString('hreflang="fr"', $output);
+        self::assertStringContainsString('href="https://example.com/it/libro-degli-ospiti/" hreflang="it"', $output);
+    }
+
+    public function testARuleMatchingOnlyATranslatedSlugExcludesNothing(): void
+    {
+        $fr = $this->langEntry('fr', 'fr');
+        $it = $this->langEntry('it', 'it');
+        $this->injectSlugStub([
+            'fr' => ['guestbook' => 'livre-d-or'],
+            'it' => ['guestbook' => 'libro-degli-ospiti'],
+        ]);
         $this->injectRealRequestUrl(
             'https://example.com/it/libro-degli-ospiti/',
             [$fr, $it],
@@ -474,7 +492,7 @@ final class HrefLangServiceTest extends TestCase
 
         $output = $this->service->generateHrefLangTags();
 
-        self::assertStringNotContainsString('hreflang="fr"', $output);
+        self::assertStringContainsString('href="https://example.com/fr/livre-d-or/" hreflang="fr"', $output);
         self::assertStringContainsString('href="https://example.com/it/libro-degli-ospiti/" hreflang="it"', $output);
     }
 }

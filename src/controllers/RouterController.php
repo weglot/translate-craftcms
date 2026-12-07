@@ -13,6 +13,7 @@ use weglot\craftweglot\helpers\HelperApi;
 use weglot\craftweglot\Plugin;
 use weglot\craftweglot\services\SlugService;
 use weglot\craftweglot\web\WeglotVirtualRequest; // AJOUT
+use Weglot\Vendor\Weglot\Client\Api\LanguageEntry;
 use yii\base\Event;
 use yii\web\NotFoundHttpException;
 
@@ -41,7 +42,10 @@ class RouterController extends Controller
         $currentLanguage = Plugin::getInstance()->getLanguage()->getLanguageFromExternal($lang);
 
         if (null !== $currentLanguage) {
-            Plugin::getInstance()->handleExcludedUrlRedirects($currentLanguage);
+            $excludedRedirect = $this->excludedPageRedirect($currentLanguage);
+            if ($excludedRedirect instanceof \yii\web\Response) {
+                return $excludedRedirect;
+            }
         }
 
         try {
@@ -54,7 +58,10 @@ class RouterController extends Controller
                     $destinationEntries = Plugin::getInstance()->getLanguage()->getDestinationLanguages();
                     $destinationCodes = Plugin::getInstance()->getLanguage()->codesFromDestinationEntries($destinationEntries, true);
 
-                    if ('' !== $apiKey && [] !== $destinationCodes) {
+                    // An excluded page is served on the URL it was requested on, never sent to its
+                    // translated slugs.
+                    if ('' !== $apiKey && [] !== $destinationCodes
+                        && !Plugin::getInstance()->getRequestUrlService()->isCurrentPageExcluded($currentLanguage)) {
                         $slugRedirect = self::resolveSlugRedirect(
                             Plugin::getInstance()->getSlug(),
                             $apiKey,
@@ -210,6 +217,44 @@ class RouterController extends Controller
         return null !== $current ? ['path' => $current, 'maxAge' => self::SLUG_REDIRECT_MAX_AGE] : null;
     }
 
+    /**
+     * Before the slug redirect: an excluded page must not be sent to its translated slugs.
+     *
+     * @throws NotFoundHttpException for the NOT_FOUND exclusion behaviour
+     */
+    private function excludedPageRedirect(LanguageEntry $currentLanguage): ?\yii\web\Response
+    {
+        try {
+            $target = Plugin::getInstance()->handleExcludedUrlRedirects($currentLanguage);
+        } catch (NotFoundHttpException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            // The check reads the slug maps to find the source path: a failure there must not turn
+            // every translated page into an error page.
+            \Craft::warning('Exclusion check failed: '.$e->getMessage(), __METHOD__);
+
+            return null;
+        }
+
+        // A form posting to an excluded URL would be replayed as a GET by the 301.
+        if (null === $target || !self::isLinkFollow(\Craft::$app->getRequest())) {
+            return null;
+        }
+
+        // Path only, like the slug redirects: the response adds the host it serves itself.
+        $parts = parse_url($target);
+        $target = ($parts['path'] ?? '/').(isset($parts['query']) ? '?'.$parts['query'] : '');
+
+        $response = $this->redirect($target, 301);
+        // Exclusion rules are edited in the dashboard: an uncapped 301 would keep sending returning
+        // visitors to the source page after the rule is removed.
+        if ($response instanceof Response) {
+            $response->setCacheHeaders(self::SLUG_REDIRECT_MAX_AGE);
+        }
+
+        return $response;
+    }
+
     public static function isLinkFollow(Request $request): bool
     {
         return !$request->getIsAjax() && ($request->getIsGet() || $request->getIsHead());
@@ -236,7 +281,7 @@ class RouterController extends Controller
      * The `<lang>/<rest>` rule matches the path after the current site's base path, so a
      * path-based multisite (`/uk/`) needs the current site's, not the primary site's.
      */
-    private function languageRedirectBasePath(): string
+    protected function languageRedirectBasePath(): string
     {
         $siteBaseUrl = \Craft::$app->getSites()->getCurrentSite()->getBaseUrl();
         if (null === $siteBaseUrl) {

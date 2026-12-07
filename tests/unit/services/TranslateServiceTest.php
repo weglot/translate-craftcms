@@ -18,6 +18,8 @@ use weglot\craftweglot\services\TranslateService;
 use Weglot\Vendor\Weglot\Client\Api\Exception\ApiError;
 use Weglot\Vendor\Weglot\Client\Api\LanguageEntry;
 use Weglot\Vendor\Weglot\Parser\TranslatingParser;
+use Weglot\Vendor\Weglot\Util\Regex;
+use Weglot\Vendor\Weglot\Util\Regex\RegexEnum;
 use Weglot\Vendor\Weglot\Util\Url;
 
 final class TranslateServiceTest extends TestCase
@@ -110,6 +112,11 @@ final class TranslateServiceTest extends TestCase
             }
 
             public function getWeglotUrl(): Url
+            {
+                return $this->urlStub;
+            }
+
+            public function getSourceWeglotUrl(): Url
             {
                 return $this->urlStub;
             }
@@ -340,6 +347,53 @@ final class TranslateServiceTest extends TestCase
             ->weglotRenderDom('<html><head></head><body></body></html>');
 
         self::assertStringContainsString('<link rel="canonical" href="https://example.com/page?page=2" />', $output);
+    }
+
+    public function testExcludedPageReachedThroughATranslatedSlugIsCanonicalisedToItsSourcePage(): void
+    {
+        $source = new Url('https://example.com/private-notes', $this->en, [$this->fr], '', [[new Regex(RegexEnum::START_WITH, '/private-notes'), null]], []);
+        $requestUrl = new class($this->fr, new Url('https://example.com/fr/notes-privees', $this->en, [$this->fr], '', [], []), $source) extends RequestUrlService {
+            public function __construct(private readonly LanguageEntry $currentLang, private readonly Url $requested, private readonly Url $source)
+            {
+                parent::__construct();
+            }
+
+            public function getCurrentLanguage(): LanguageEntry
+            {
+                return $this->currentLang;
+            }
+
+            public function getWeglotUrl(): Url
+            {
+                return $this->requested;
+            }
+
+            public function getSourceWeglotUrl(): Url
+            {
+                return $this->source;
+            }
+
+            public function getSourceUrl(): string
+            {
+                return 'https://example.com/private-notes';
+            }
+        };
+        $service = new TranslateService(
+            languageService: $this->makeLangStub($this->en),
+            requestUrlService: $requestUrl,
+            parserService: $this->makeParserStub(),
+            replaceUrlService: new class extends ReplaceUrlService {
+                public function replaceLinkInDom(string $dom): string
+                {
+                    return $dom;
+                }
+            },
+            optionService: $this->makeOptionStub(),
+        );
+
+        $output = $service->weglotRenderDom('<html><head></head><body></body></html>');
+
+        self::assertStringContainsString('<link rel="canonical" href="https://example.com/private-notes" />', $output);
     }
 
     // -------------------------------------------------------------------------

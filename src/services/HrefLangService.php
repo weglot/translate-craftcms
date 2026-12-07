@@ -19,22 +19,7 @@ class HrefLangService extends Component
             $requestUrlService = Plugin::getInstance()->getRequestUrlService();
             $languageService = Plugin::getInstance()->getLanguage();
 
-            $eligible = $requestUrlService->isEligibleUrl($requestUrlService->getFullUrl());
-            if ([] === $eligible) {
-                return $render;
-            }
-
             $originalLanguage = $languageService->getOriginalLanguage();
-
-            // Rows start from the source-language URL so custom URLs and slugs are applied per
-            // language; on a translated page the current URL carries that page's own slugs. The
-            // exclusion flags stay those of the requested URL.
-            $excluded = [];
-            foreach ($requestUrlService->getWeglotUrl()->getAllUrls() as $currentRow) {
-                if ($currentRow['language'] instanceof LanguageEntry) {
-                    $excluded[$currentRow['language']->getInternalCode()] = true === $currentRow['excluded'];
-                }
-            }
 
             // Crawlers never preview private languages, so hreflang lists public ones whoever is viewing.
             $publicLanguages = [];
@@ -42,16 +27,17 @@ class HrefLangService extends Component
                 $publicLanguages[$publicLanguage->getInternalCode()] = true;
             }
 
-            $sourceUrl = $requestUrlService->createUrlObject($requestUrlService->getSourceUrl());
+            // Rows start from the source-language URL so custom URLs and slugs are applied per
+            // language, and exclusion rules, written on source paths, match whichever URL the page
+            // was reached from.
+            $sourceUrl = $requestUrlService->getSourceWeglotUrl();
             $host = (string) $sourceUrl->getHost();
 
+            $links = [];
+            $hasTranslation = false;
             foreach ($sourceUrl->getAllUrls() as $url) {
                 $language = $url['language'] ?? null;
-                if (!$language instanceof LanguageEntry) {
-                    continue;
-                }
-
-                if ($excluded[$language->getInternalCode()] ?? false) {
+                if (!$language instanceof LanguageEntry || true === $url['excluded']) {
                     continue;
                 }
 
@@ -75,13 +61,18 @@ class HrefLangService extends Component
                     $href = $prefix.$requestUrlService->getPathForLanguage(substr($href, \strlen($prefix)), $language);
                 }
 
-                $hreflang = $language->getExternalCode();
+                $hasTranslation = $hasTranslation || !$isOriginal;
 
-                $render .= '<link rel="alternate" href="'.
+                $links[] = '<link rel="alternate" href="'.
                            htmlspecialchars($href, \ENT_QUOTES | \ENT_SUBSTITUTE, 'UTF-8').
                            '" hreflang="'.
-                           htmlspecialchars($hreflang, \ENT_QUOTES | \ENT_SUBSTITUTE, 'UTF-8').
+                           htmlspecialchars($language->getExternalCode(), \ENT_QUOTES | \ENT_SUBSTITUTE, 'UTF-8').
                            "\"/>\n";
+            }
+
+            // A page excluded in every language has no alternate to announce.
+            if ($hasTranslation) {
+                $render .= implode('', $links);
             }
         } catch (\Throwable $e) {
             \Craft::debug('HrefLangService: '.$e->getMessage(), __METHOD__);

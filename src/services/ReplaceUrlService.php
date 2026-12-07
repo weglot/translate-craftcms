@@ -55,7 +55,7 @@ class ReplaceUrlService extends Component
                 !$currentLanguage instanceof LanguageEntry
                 || !$originalLanguage instanceof LanguageEntry
                 || $currentLanguage->getInternalCode() === $originalLanguage->getInternalCode()
-                || !$requestUrlService->getWeglotUrl()->getForLanguage($currentLanguage, false)
+                || $requestUrlService->isCurrentPageExcluded($currentLanguage)
             ) {
                 return;
             }
@@ -186,9 +186,8 @@ class ReplaceUrlService extends Component
         }
 
         $currentLanguage = Plugin::getInstance()->getRequestUrlService()->getCurrentLanguage();
-        $currentUrl = Plugin::getInstance()->getRequestUrlService()->getWeglotUrl();
 
-        if ($currentUrl->getForLanguage($currentLanguage, false)) {
+        if (!Plugin::getInstance()->getRequestUrlService()->isCurrentPageExcluded($currentLanguage)) {
             if ($currentLanguage->getExternalCode() !== $currentLanguage->getInternalCode()) {
                 $dom = preg_replace(
                     '/<html (.*?)?lang=(\"|\')(\S*)(\"|\')/',
