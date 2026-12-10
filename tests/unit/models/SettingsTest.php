@@ -30,6 +30,11 @@ final class SettingsTest extends TestCase
         self::assertFalse((new Settings())->enableDynamics);
     }
 
+    public function testDefaultEnableWeglotSwitcherIsTrue(): void
+    {
+        self::assertTrue((new Settings())->enableWeglotSwitcher);
+    }
+
     public function testDefaultLanguagesIsEmptyArray(): void
     {
         self::assertSame([], (new Settings())->languages);

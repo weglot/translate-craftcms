@@ -70,6 +70,10 @@ class FrontEndScriptsService extends Component
             return;
         }
 
+        if (!Plugin::getInstance()->getTypedSettings()->enableWeglotSwitcher) {
+            return;
+        }
+
         $options = Plugin::getInstance()->getOption()->getOptions();
         $switchers = $options['custom_settings']['switchers'] ?? [];
 

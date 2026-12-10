@@ -15,13 +15,12 @@ class HelperSwitcher
      */
     public static function getTemplateHash(?string $name = null): array
     {
-        $url = self::getVersionsUrl();
         $cache = \Craft::$app->getCache();
-        $key = self::CACHE_KEY_PREFIX.md5($url);
+        $key = self::versionsCacheKey();
         $data = $cache->get($key);
 
         if (!\is_array($data)) {
-            $data = self::fetchVersions($url);
+            $data = self::fetchVersions(self::getVersionsUrl());
             if (\is_array($data)) {
                 $cache->set($key, $data, self::CACHE_TTL);
             } else {
@@ -41,6 +40,14 @@ class HelperSwitcher
         }
 
         return [];
+    }
+
+    /**
+     * Public so tests can seed the cache under the exact key instead of reaching the CDN.
+     */
+    public static function versionsCacheKey(): string
+    {
+        return self::CACHE_KEY_PREFIX.md5(self::getVersionsUrl());
     }
 
     private static function getVersionsUrl(): string
