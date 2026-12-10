@@ -591,6 +591,13 @@ class OptionService extends Component
             $path = '/'.$externalCode.$translatedPath;
         }
 
+        // The Url object decodes its path while a slug from the API may already be encoded:
+        // decoding first keeps an encoded slug from being encoded twice.
+        $path = implode('/', array_map(
+            static fn (string $segment): string => rawurlencode(rawurldecode($segment)),
+            explode('/', $path)
+        ));
+
         $link = $requestUrl->getHost().$path;
 
         // Tracking params belong to the visitor who landed here: a full-page cache would serve
