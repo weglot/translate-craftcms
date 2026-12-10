@@ -45,7 +45,17 @@ ddev craft plugin/install weglot
 
 ## Native language switcher
 
-`craft.weglot.languages` lists the languages of the current page, so you can render your own language switcher in Twig instead of Weglot's JavaScript one. Hide the JavaScript switcher in your Weglot dashboard so visitors don't see both.
+`craft.weglot.languages` lists the languages of the current page, so you can render your own language switcher in Twig instead of Weglot's JavaScript one.
+
+So visitors don't see both, turn off **Show Weglot's language switcher** in the plugin settings, or set it per environment in `config/weglot.php`:
+
+```php
+return [
+    'enableWeglotSwitcher' => false,
+];
+```
+
+This stops the plugin from loading Weglot's JavaScript language switcher, and any other switchers set up in your Weglot dashboard. On a site behind a full-page cache, the switcher disappears once the cache is cleared.
 
 ```twig
 {% set languages = craft.weglot.languages %}

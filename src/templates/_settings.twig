@@ -223,6 +223,16 @@
             </div>
         {% endif %}
     {% endif %}
+    <h2>{{ "Language switcher"|t('weglot') }}</h2>
+
+    {{ forms.lightswitchField({
+        label: "Show Weglot's language switcher"|t('weglot'),
+        instructions: "Loads Weglot's JavaScript language switcher, and any other switchers set up in your Weglot dashboard. Turn off when your templates render their own switcher with `craft.weglot.languages`."|t('weglot'),
+        id: 'enableWeglotSwitcher',
+        name: 'enableWeglotSwitcher',
+        on: settings.enableWeglotSwitcher ?? true
+    }) }}
+
     <h2>{{ "Dynamics"|t('weglot') }}</h2>
 
     {{ forms.lightswitchField({

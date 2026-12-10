@@ -18,6 +18,11 @@ class Settings extends Model
     public bool $enableAlgolia = false;
 
     /**
+     * Off when the site renders its own switcher from `craft.weglot.languages`.
+     */
+    public bool $enableWeglotSwitcher = true;
+
+    /**
      * Not shown in the control panel: the opt-out from translated slugs is set per environment in
      * config/weglot.php.
      */
@@ -45,6 +50,7 @@ class Settings extends Model
             ['languages', 'each', 'rule' => ['string']],
             ['enableDynamics', 'boolean'],
             ['enableAlgolia', 'boolean'],
+            ['enableWeglotSwitcher', 'boolean'],
             ['enableTranslatedSlugs', 'boolean'],
             ['dynamicsWhitelistSelectors', 'string'],
             ['dynamicsAllowedUrls', 'string'],
