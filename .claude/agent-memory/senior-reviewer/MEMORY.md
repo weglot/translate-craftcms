@@ -37,6 +37,9 @@ Review on this repo is almost entirely automated: Cursor Bugbot and codenudge co
 - [Removed call leaves vacuous tests](removed-call-leaves-vacuous-tests.md) — tests and stub flags built on a dropped call keep passing for the wrong reason.
 - [CP JS translations must be registered](cp-js-translations-registered.md) — `Craft.t('weglot', …)` stays English unless `AdminAsset::JS_TRANSLATIONS` lists the key.
 - [`registerTranslations()` skips the source language](register-translations-skips-source-language.md) — test JS translation registration in `fr`, never `en-US`.
+- [Language lists mirror hreflang exclusions](language-lists-mirror-hreflang-exclusions.md) — a visitor-facing per-language list built from the language services alone links to excluded pages; filter with `isCurrentPageExcluded()`.
+- [The plugin forces the default JS switcher](plugin-forces-default-js-switcher.md) — the CDN switcher ignores `hide_switcher`; only `enableWeglotSwitcher` turns it off.
+- [Test cache seeds use the production key](test-cache-seed-uses-production-key.md) — a copied key makes the seed miss and the test reach the network; expose a key accessor.
 
 ## Reusable verdicts (don't re-raise at the same severity)
 
