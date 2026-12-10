@@ -180,6 +180,34 @@ class ReplaceUrlServiceTest extends TestCase
         self::assertSame($page, $this->service->modifyLink(HelperReplaceUrl::getReplaceModifyLink()[$key], $page, $key));
     }
 
+    /**
+     * Links rendered from `craft.weglot.languages` attributes, marker after and before the href.
+     *
+     * @return array<string, array{string}>
+     */
+    public static function switcherLinkProvider(): array
+    {
+        return [
+            'marker after href' => ['<a href="/about" hreflang="en" lang="en" data-wg-notranslate data-wg-excluded-link>'],
+            'marker before href' => ['<a data-wg-notranslate data-wg-excluded-link href="/about" hreflang="en" lang="en">'],
+        ];
+    }
+
+    #[DataProvider('switcherLinkProvider')]
+    public function testModifyLinkLeavesSwitcherLinkUntouched(string $switcherLink): void
+    {
+        $this->useReplaceLinkServiceTranslatingTo('/fr/about');
+
+        $plain = '<a href="/about">';
+
+        foreach ([$plain.$switcherLink, $switcherLink.$plain] as $page) {
+            $result = $this->service->modifyLink(HelperReplaceUrl::getReplaceModifyLink()['a'], $page, 'a');
+
+            self::assertStringContainsString('<a href="/fr/about">', $result);
+            self::assertStringContainsString($switcherLink, $result);
+        }
+    }
+
     private function useReplaceLinkServiceTranslatingTo(string $translatedUrl): void
     {
         $fr = new LanguageEntry('fr', 'fr', 'French', 'Français', false);
