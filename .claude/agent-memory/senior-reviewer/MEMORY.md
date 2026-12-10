@@ -40,6 +40,9 @@ Review on this repo is almost entirely automated: Cursor Bugbot and codenudge co
 - [Env-sourced settings skip validation](env-sourced-settings-skip-validation.md) — a `$VAR` setting is never validated where it runs; scope caches to the resolved value, give failures a TTL (BUL-640).
 - [`savePluginSettings()` writes the whole node](save-plugin-settings-writes-whole-node.md) — a partial array erases the other settings; keep the raw `$VAR` in the model instead (BUL-640).
 - [Autosuggest changes value without `input`](autosuggest-changes-value-without-input-event.md) — lazy lookup, verdict tied to the value, container-aware `focusout` (BUL-640).
+- [Language lists mirror hreflang exclusions](language-lists-mirror-hreflang-exclusions.md) — a visitor-facing per-language list built from the language services alone links to excluded pages; filter with `isCurrentPageExcluded()`.
+- [The plugin forces the default JS switcher](plugin-forces-default-js-switcher.md) — the CDN switcher ignores `hide_switcher`; only `enableWeglotSwitcher` turns it off.
+- [Test cache seeds use the production key](test-cache-seed-uses-production-key.md) — a copied key makes the seed miss and the test reach the network; expose a key accessor.
 
 ## Reusable verdicts (don't re-raise at the same severity)
 
