@@ -9,6 +9,7 @@ use craft\base\Plugin as BasePlugin;
 use craft\events\RegisterUrlRulesEvent;
 use craft\events\TemplateEvent;
 use craft\web\Request;
+use craft\web\twig\variables\CraftVariable;
 use craft\web\UrlManager;
 use craft\web\View;
 use weglot\craftweglot\helpers\DashboardHelper;
@@ -32,6 +33,7 @@ use weglot\craftweglot\services\SlugV2Service;
 use weglot\craftweglot\services\TranslateService;
 use weglot\craftweglot\services\UserApiService;
 use weglot\craftweglot\services\VersionService;
+use weglot\craftweglot\variables\WeglotVariable;
 use weglot\craftweglot\web\WeglotVirtualRequest;
 use Weglot\Vendor\Weglot\Client\Api\LanguageEntry;
 use yii\base\Event;
@@ -192,6 +194,19 @@ class Plugin extends BasePlugin
     private function attachEventHandlers(): void
     {
         $request = \Craft::$app->getRequest();
+
+        // Registered for every request type so a template using `craft.weglot` never fails;
+        // the variable itself returns nothing outside site requests.
+        Event::on(
+            CraftVariable::class,
+            CraftVariable::EVENT_INIT,
+            static function (Event $event): void {
+                $variable = $event->sender;
+                if ($variable instanceof CraftVariable) {
+                    $variable->set('weglot', WeglotVariable::class);
+                }
+            }
+        );
 
         Event::on(
             View::class,
