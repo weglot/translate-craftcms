@@ -42,3 +42,49 @@ ddev composer require weglot/craft-weglot
 # tell Craft to install the plugin via DDEV
 ddev craft plugin/install weglot
 ```
+
+## Native language switcher
+
+`craft.weglot.languages` lists the languages of the current page, so you can render your own language switcher in Twig instead of Weglot's JavaScript one.
+
+So visitors don't see both, turn off **Show Weglot's language switcher** in the plugin settings, or set it per environment in `config/weglot.php`:
+
+```php
+return [
+    'enableWeglotSwitcher' => false,
+];
+```
+
+This stops the plugin from loading Weglot's JavaScript language switcher, and any other switchers set up in your Weglot dashboard. On a site behind a full-page cache, the switcher disappears once the cache is cleared.
+
+```twig
+{% set languages = craft.weglot.languages %}
+{% if languages|length > 1 %}
+  <ul>
+    {% for language in languages %}
+      <li><a {{ attr(language.attributes) }}>{{ language.name }}</a></li>
+    {% endfor %}
+  </ul>
+{% endif %}
+```
+
+The original language comes first, followed by the languages visible to the current visitor. Languages the current page is excluded from in your Weglot settings are left out, as they are from the hreflang tags. Each language has:
+
+| Key | Value |
+|---|---|
+| `code` | The Weglot language code, e.g. `fr` |
+| `externalCode` | The code used in URLs, e.g. `fr`, or your custom code |
+| `name` | The display name |
+| `englishName` | The English name |
+| `url` | The current page in that language, with its translated slug |
+| `current` | `true` for the language of the current page |
+| `attributes` | `href`, `hreflang`, `lang`, `data-wg-notranslate`, `data-wg-excluded-link`, and `aria-current="page"` on the current language |
+
+If you write the link markup yourself instead of using `attributes`, keep both `data-wg-*` attributes on the link:
+
+- `data-wg-excluded-link` stops Weglot from rewriting the `href` to the language of the page being viewed.
+- `data-wg-notranslate` stops Weglot from translating the language names.
+
+The list is empty in the control panel, in console requests, and before an API key is set.
+
+On a site installed in a subdirectory, or a path-based multisite (e.g. `https://example.com/uk/`), the language code is placed before the site's base path (`/fr/uk/page` instead of `/uk/fr/page`). Weglot's JavaScript switcher has the same limitation.

@@ -523,39 +523,11 @@ class OptionService extends Component
 
         $settings['switcher_links'] = [];
         try {
-            $languageService = Plugin::getInstance()->getLanguage();
-            $requestUrlService = Plugin::getInstance()->getRequestUrlService();
-            $requestUrl = $requestUrlService->getWeglotUrl();
-            $original = $languageService->getOriginalLanguage();
-            $destinations = $languageService->getDestinationLanguages();
-            $autoRedirect = (bool) ($this->getOption('auto_redirect') ?? $this->getOption('auto_switch') ?? false);
-
-            $sourcePath = $requestUrlService->getSourcePath();
-
-            $allLanguages = [];
-            if (null !== $original) {
-                $allLanguages[] = $original;
-            }
-            foreach ($destinations as $lang) {
-                $allLanguages[] = $lang;
+            foreach ($this->buildSwitcherLinks() as $switcherLink) {
+                $settings['switcher_links'][$switcherLink['language']->getInternalCode()] = $switcherLink['url'];
             }
 
-            foreach ($allLanguages as $lang) {
-                $link = $this->buildSwitcherLink($requestUrl, $lang, $original, $sourcePath);
-
-                if ($autoRedirect && null !== $original) {
-                    $isOrig = ($lang->getInternalCode() === $original->getInternalCode()) ? 'true' : 'false';
-                    if (str_contains($link, '?')) {
-                        $link = str_replace('?', "?wg-choose-original=$isOrig&", $link);
-                    } else {
-                        $link .= "?wg-choose-original=$isOrig";
-                    }
-                }
-
-                $settings['switcher_links'][$lang->getInternalCode()] = $link;
-            }
-
-            $settings['original_path'] = $sourcePath;
+            $settings['original_path'] = Plugin::getInstance()->getRequestUrlService()->getSourcePath();
         } catch (\Throwable) {
         }
 
@@ -576,6 +548,107 @@ class OptionService extends Component
     }
 
     /**
+     * The languages of the current page for a switcher rendered in a template, original first.
+     *
+     * `hreflang` and `lang` carry the external code, as the hreflang alternate tags do. The
+     * `attributes` keep the link out of the plugin's link rewriting (`data-wg-excluded-link`) and
+     * the language name out of translation (`data-wg-notranslate`).
+     *
+     * @return list<array{
+     *     code: string,
+     *     externalCode: string,
+     *     name: string,
+     *     englishName: string,
+     *     url: string,
+     *     current: bool,
+     *     attributes: array<string, string|true>,
+     * }>
+     *
+     * @throws \Exception
+     */
+    public function getSwitcherLanguages(): array
+    {
+        $requestUrlService = Plugin::getInstance()->getRequestUrlService();
+        $originalCode = Plugin::getInstance()->getLanguage()->getOriginalLanguage()?->getInternalCode();
+        $currentCode = $requestUrlService->getCurrentLanguage()?->getInternalCode() ?? $originalCode;
+
+        $languages = [];
+        foreach ($this->buildSwitcherLinks() as $switcherLink) {
+            $language = $switcherLink['language'];
+            $isCurrent = $language->getInternalCode() === $currentCode;
+
+            // As in the hreflang tags: a language the current page is excluded from would link to
+            // a redirect, a 404 or an untranslated page.
+            if (!$isCurrent && $language->getInternalCode() !== $originalCode && $requestUrlService->isCurrentPageExcluded($language)) {
+                continue;
+            }
+
+            $attributes = [
+                'href' => $switcherLink['url'],
+                'hreflang' => $language->getExternalCode(),
+                'lang' => $language->getExternalCode(),
+                'data-wg-notranslate' => true,
+                'data-wg-excluded-link' => true,
+            ];
+            if ($isCurrent) {
+                $attributes['aria-current'] = 'page';
+            }
+
+            $languages[] = [
+                'code' => $language->getInternalCode(),
+                'externalCode' => $language->getExternalCode(),
+                'name' => $language->getLocalName(),
+                'englishName' => $language->getEnglishName(),
+                'url' => $switcherLink['url'],
+                'current' => $isCurrent,
+                'attributes' => $attributes,
+            ];
+        }
+
+        return $languages;
+    }
+
+    /**
+     * The switcher link of every language the visitor can see, original first.
+     *
+     * @return list<array{language: LanguageEntry, url: string}>
+     *
+     * @throws \Exception
+     */
+    private function buildSwitcherLinks(): array
+    {
+        $languageService = Plugin::getInstance()->getLanguage();
+        $requestUrlService = Plugin::getInstance()->getRequestUrlService();
+        $requestUrl = $requestUrlService->getWeglotUrl();
+        $original = $languageService->getOriginalLanguage();
+        $autoRedirect = (bool) ($this->getOption('auto_redirect') ?? $this->getOption('auto_switch') ?? false);
+        $sourcePath = $requestUrlService->getSourcePath();
+
+        $languages = $languageService->getDestinationLanguages();
+        if (null !== $original) {
+            array_unshift($languages, $original);
+        }
+
+        $switcherLinks = [];
+        foreach ($languages as $language) {
+            $link = $this->buildSwitcherLink($requestUrl, $language, $original, $sourcePath);
+
+            if ($autoRedirect && null !== $original) {
+                $isOrig = ($language->getInternalCode() === $original->getInternalCode()) ? 'true' : 'false';
+                if (str_contains($link, '?')) {
+                    $link = str_replace('?', "?wg-choose-original=$isOrig&", $link);
+                } else {
+                    $link .= "?wg-choose-original=$isOrig";
+                }
+            }
+
+            $switcherLinks[] = ['language' => $language, 'url' => $link];
+        }
+
+        return $switcherLinks;
+    }
+
+    /**
      * Build the switcher link for a single language, always starting from the
      * source-language path so cross-language links use the correct per-language slug.
      */
@@ -590,6 +663,13 @@ class OptionService extends Component
             $translatedPath = Plugin::getInstance()->getRequestUrlService()->getPathForLanguage($sourcePath, $lang);
             $path = '/'.$externalCode.$translatedPath;
         }
+
+        // The Url object decodes its path while a slug from the API may already be encoded:
+        // decoding first keeps an encoded slug from being encoded twice.
+        $path = implode('/', array_map(
+            static fn (string $segment): string => rawurlencode(rawurldecode($segment)),
+            explode('/', $path)
+        ));
 
         $link = $requestUrl->getHost().$path;
 
