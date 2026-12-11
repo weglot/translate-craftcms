@@ -33,11 +33,11 @@ class Settings extends Model
     public array $languages = [];
 
     /**
-     * Variables already reported as unset, so a process logs each one once, not once per read.
+     * References already reported as empty, so a process logs each one once, not once per read.
      *
      * @var array<string, true>
      */
-    private static array $reportedUnsetVariables = [];
+    private static array $reportedEmptyReferences = [];
 
     /**
      * The API key to send to Weglot: `$apiKey` may hold an environment variable reference such as
@@ -46,9 +46,8 @@ class Settings extends Model
     public function getResolvedApiKey(): string
     {
         $resolved = self::resolveApiKey($this->apiKey);
-        $variable = self::referencedVariable($this->apiKey);
-        if ('' === $resolved && null !== $variable) {
-            $this->reportUnsetVariable($variable);
+        if ('' === $resolved && '' !== trim($this->apiKey)) {
+            $this->reportEmptyReference(trim($this->apiKey));
         }
 
         return $resolved;
@@ -70,6 +69,23 @@ class Settings extends Model
     }
 
     /**
+     * The validation message for a non-blank value that resolves to no key (unset or boolean
+     * variable, `${VARIABLE}`, alias), or null when there is nothing to report.
+     */
+    public static function unresolvedApiKeyError(mixed $raw): ?string
+    {
+        if (!\is_string($raw) || '' === trim($raw) || '' !== self::resolveApiKey($raw)) {
+            return null;
+        }
+
+        $variable = self::referencedVariable($raw);
+
+        return null !== $variable
+            ? \Craft::t('weglot', 'The environment variable {name} does not hold an API key.', ['name' => $variable])
+            : \Craft::t('weglot', 'The API key reference does not resolve to a value.');
+    }
+
+    /**
      * The environment variable name when the raw value is a `$VARIABLE` reference.
      */
     public static function referencedVariable(mixed $raw): ?string
@@ -81,16 +97,19 @@ class Settings extends Model
         return $matches[1];
     }
 
-    private function reportUnsetVariable(string $name): void
+    /**
+     * @param string $reference a value that resolved to nothing, so a reference and never a key
+     */
+    private function reportEmptyReference(string $reference): void
     {
-        if (isset(self::$reportedUnsetVariables[$name])) {
+        if (isset(self::$reportedEmptyReferences[$reference])) {
             return;
         }
-        self::$reportedUnsetVariables[$name] = true;
+        self::$reportedEmptyReferences[$reference] = true;
 
         // Without a key every read site treats the plugin as unconfigured and serves pages
         // untranslated, so a variable missing on one server would otherwise leave no trace.
-        \Craft::warning(\sprintf('The Weglot API key refers to the environment variable %s, which is not set.', $name), __METHOD__);
+        \Craft::warning(\sprintf('The Weglot API key setting %s resolves to no value.', $reference), __METHOD__);
     }
 
     /**
@@ -119,13 +138,15 @@ class Settings extends Model
      */
     public function validateApiKey(string $attribute, mixed $params = null): void
     {
-        $variable = self::referencedVariable($this->apiKey);
+        $unresolved = self::unresolvedApiKeyError($this->apiKey);
+        if (null !== $unresolved) {
+            $this->addError($attribute, $unresolved);
+
+            return;
+        }
+
         $apiKey = self::resolveApiKey($this->apiKey);
         if ('' === $apiKey) {
-            if (null !== $variable) {
-                $this->addError($attribute, \Craft::t('weglot', 'The environment variable {name} is not set.', ['name' => $variable]));
-            }
-
             return;
         }
 

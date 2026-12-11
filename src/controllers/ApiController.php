@@ -35,16 +35,12 @@ class ApiController extends Controller
     public function actionValidateApiKey(): Response
     {
         $rawApiKey = \Craft::$app->getRequest()->getRequiredBodyParam('apiKey');
-        $apiKey = Settings::resolveApiKey($rawApiKey);
-        $variable = Settings::referencedVariable($rawApiKey);
-        if ('' === $apiKey && null !== $variable) {
-            return $this->asJson([
-                'error' => true,
-                'message' => \Craft::t('weglot', 'The environment variable {name} is not set.', ['name' => $variable]),
-            ]);
+        $unresolved = Settings::unresolvedApiKeyError($rawApiKey);
+        if (null !== $unresolved) {
+            return $this->asJson(['error' => true, 'message' => $unresolved]);
         }
 
-        $response = Plugin::getInstance()->getUserApi()->getUserInfo($apiKey);
+        $response = Plugin::getInstance()->getUserApi()->getUserInfo(Settings::resolveApiKey($rawApiKey));
 
         return $this->asJson($response);
     }

@@ -431,12 +431,13 @@ class Plugin extends BasePlugin
     protected function settingsHtml(): ?string
     {
         $settings = $this->getTypedSettings();
+        $apiKey = $settings->getResolvedApiKey();
         $apiSettings = null;
         $cdnSettings = null;
 
-        if ('' !== $settings->getResolvedApiKey() && '0' !== $settings->getResolvedApiKey()) {
-            $apiSettings = self::getInstance()->getOption()->getOptionsFromApiWithApiKey($settings->getResolvedApiKey());
-            $cdnSettings = self::getInstance()->getOption()->getOptionsFromCdnWithApiKey($settings->getResolvedApiKey());
+        if ('' !== $apiKey && '0' !== $apiKey) {
+            $apiSettings = self::getInstance()->getOption()->getOptionsFromApiWithApiKey($apiKey);
+            $cdnSettings = self::getInstance()->getOption()->getOptionsFromCdnWithApiKey($apiKey);
         }
 
         $session = \Craft::$app->getSession();
@@ -459,7 +460,7 @@ class Plugin extends BasePlugin
                 'cdnSettings' => $cdnSettings,
                 'showFirstSettingsPopup' => $showFirstSettingsPopup,
                 'frontPageUrl' => $frontPageUrl,
-                'showV1Fields' => '' !== $settings->getResolvedApiKey() && str_starts_with($settings->getResolvedApiKey(), 'wg_'),
+                'showV1Fields' => '' !== $apiKey && str_starts_with($apiKey, 'wg_'),
             ]
         );
     }

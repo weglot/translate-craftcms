@@ -88,8 +88,11 @@ final class SettingsApiKeyTest extends TestCase
         self::assertNull(Settings::referencedVariable(null));
     }
 
-    public function testUnsetVariableIsLoggedOnceByNameWithoutValue(): void
+    public function testUnsetVariableIsLoggedOnce(): void
     {
+        // Yii empties its message buffer every 1000 messages; start from an empty one so the
+        // warning cannot be flushed away depending on test order.
+        \Craft::getLogger()->flush();
         $name = $this->unsetVariable();
         $settings = $this->settingsWithKey('$'.$name);
 
@@ -113,8 +116,37 @@ final class SettingsApiKeyTest extends TestCase
 
         $settings->validateApiKey('apiKey');
 
-        self::assertSame([\Craft::t('weglot', 'The environment variable {name} is not set.', ['name' => $name])], $settings->getErrors('apiKey'));
+        self::assertSame([\Craft::t('weglot', 'The environment variable {name} does not hold an API key.', ['name' => $name])], $settings->getErrors('apiKey'));
         self::assertSame([], $userApi->calls);
+    }
+
+    public function testValidationReportsABooleanVariable(): void
+    {
+        $name = $this->defineVariable('true');
+        $settings = $this->settingsWithKey('$'.$name);
+
+        $settings->validateApiKey('apiKey');
+
+        self::assertSame([\Craft::t('weglot', 'The environment variable {name} does not hold an API key.', ['name' => $name])], $settings->getErrors('apiKey'));
+    }
+
+    public function testValidationReportsABracedReferenceThatResolvesToNothing(): void
+    {
+        $userApi = new RecordingUserApi();
+        Plugin::getInstance()->set('userApi', $userApi);
+        $settings = $this->settingsWithKey('${'.$this->unsetVariable().'}');
+
+        $settings->validateApiKey('apiKey');
+
+        self::assertSame([\Craft::t('weglot', 'The API key reference does not resolve to a value.')], $settings->getErrors('apiKey'));
+        self::assertSame([], $userApi->calls);
+    }
+
+    public function testUnresolvedApiKeyErrorIsNullForAPlainOrBlankKey(): void
+    {
+        self::assertNull(Settings::unresolvedApiKeyError('wg_abc'));
+        self::assertNull(Settings::unresolvedApiKeyError('  '));
+        self::assertNull(Settings::unresolvedApiKeyError(null));
     }
 
     public function testValidationSendsTheResolvedKeyToTheApi(): void
