@@ -1,5 +1,12 @@
 # Release Notes for Weglot
 
+## 1.4.0 - 2026-12-11
+
+- Improvement: Weglot 2 translated slugs are fetched page by page and cached per language, so large projects no longer load every slug in one request. A language not cached yet is fetched over the first visits, and outdated slugs are refreshed in the background by a queue job. Requires the PHP `zlib` extension.
+- Fix: URL exclusions now apply to pages reached through their translated slugs, and exclusions set to *Redirect* redirect to the original-language page (they were served untranslated).
+- Fix: The settings screen is fully translated when the control panel is in French, including the messages shown by its scripts, and English control panels no longer show French messages after saving the settings.
+- Improvement: Updates locked dependencies to clear all reported security advisories — craftcms/cms 5.12.6, guzzlehttp/guzzle 7.18.0, guzzlehttp/psr7 2.13.7, guzzlehttp/promises 2.6.2, web-auth/cose-lib 4.9.0, web-auth/webauthn-lib 5.3.18, spomky-labs/pki-framework 1.6.4 and spomky-labs/cbor-php 3.5.0. The plugin still supports Craft 5.8 and later.
+
 ## 1.3.1 - 2026-12-04
 
 - Fix: Languages set to private in the Weglot dashboard are no longer reachable by visitors: their pages return 404 and they are left out of hreflang tags and the language switcher. They stay visible to users logged in to the control panel and when previewed with `?weglot-private=1`; pages served to such a preview are sent with no-cache headers so a full-page cache cannot serve them to everyone.
