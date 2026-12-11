@@ -24,6 +24,7 @@
     }
     let isV1Key = false;
     let pendingCheck = null;
+    let pendingValue = null;
     let successTimeout = null;
     function setStatus(ok, message) {
         if (!statusDiv) return;
@@ -65,6 +66,11 @@
                 'weglot/api/validate-api-key',
                 { apiKey: value },
                 function(response, textStatus) {
+                    // The field changed while this check ran: its verdict and messages
+                    // belong to a value that is no longer there.
+                    if (currentKey() !== value) {
+                        return resolve(false);
+                    }
                     const apiKeyField = document.getElementById('settings-apiKey');
 
                     if (textStatus !== 'success') {
@@ -119,13 +125,17 @@
 
     // Blurring the field and clicking a button both ask for a validation, so the
     // in-flight request is shared and an already-validated key is not re-checked.
+    // It is shared only for the same value: a picked suggestion changes the value
+    // without an input event, while the check of the previous value may still run.
     function validateKey(value) {
         if (verdict() === true) {
             return Promise.resolve(true);
         }
-        if (!pendingCheck) {
-            pendingCheck = checkKey(value).then(function(ok) {
-                pendingCheck = null;
+        if (!pendingCheck || pendingValue !== value) {
+            const check = checkKey(value).then(function(ok) {
+                if (pendingCheck === check) {
+                    pendingCheck = null;
+                }
                 if (currentKey() !== value) {
                     return false;
                 }
@@ -134,6 +144,8 @@
                 updateSaveDisabled();
                 return ok;
             });
+            pendingCheck = check;
+            pendingValue = value;
         }
         return pendingCheck;
     }
