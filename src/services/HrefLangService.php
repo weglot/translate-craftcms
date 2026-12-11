@@ -84,7 +84,7 @@ class HrefLangService extends Component
     public function injectHrefLangTags(): void
     {
         $pluginSettings = Plugin::getInstance()->getTypedSettings();
-        if ('' === $pluginSettings->apiKey) {
+        if ('' === $pluginSettings->getResolvedApiKey()) {
             return;
         }
 

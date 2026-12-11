@@ -1,13 +1,30 @@
 // JavaScript
 (function() {
-    const apiKeyInput = document.querySelector('[data-weglot-api-key]');
     const statusDiv   = document.querySelector('[data-weglot-api-status]');
-    const form        = apiKeyInput ? apiKeyInput.closest('form') : null;
+    const form        = statusDiv ? statusDiv.closest('form') : null;
     const activateBtn = document.querySelector('[data-weglot-activate]');
 
-    let isValid = apiKeyInput && apiKeyInput.value.trim() !== '' ? null : false;
+    // The key field is a Craft autosuggest field: its Vue component replaces the
+    // input after this script runs, so the input is looked up on each use.
+    function getApiKeyInput() {
+        return document.querySelector('[data-weglot-api-key]');
+    }
+    function currentKey() {
+        const input = getApiKeyInput();
+        return input ? input.value : '';
+    }
+
+    // A verdict only holds for the value it was given for: picking a suggestion
+    // changes the value without an input event.
+    let isValid = null;
+    let validatedValue = null;
+    function verdict() {
+        if (!currentKey().trim()) return false;
+        return validatedValue === currentKey() ? isValid : null;
+    }
     let isV1Key = false;
     let pendingCheck = null;
+    let pendingValue = null;
     let successTimeout = null;
     function setStatus(ok, message) {
         if (!statusDiv) return;
@@ -31,8 +48,9 @@
     }
     function updateSaveDisabled() {
         if (!form) return;
+        const invalid = isValid === false && validatedValue === currentKey();
         form.querySelectorAll('button[type="submit"]').forEach(function(saveBtn) {
-            if (isValid === false) { saveBtn.classList.add('disabled'); saveBtn.disabled = true; }
+            if (invalid) { saveBtn.classList.add('disabled'); saveBtn.disabled = true; }
             else { saveBtn.classList.remove('disabled'); saveBtn.disabled = false; }
         });
     }
@@ -48,6 +66,11 @@
                 'weglot/api/validate-api-key',
                 { apiKey: value },
                 function(response, textStatus) {
+                    // The field changed while this check ran: its verdict and messages
+                    // belong to a value that is no longer there.
+                    if (currentKey() !== value) {
+                        return resolve(false);
+                    }
                     const apiKeyField = document.getElementById('settings-apiKey');
 
                     if (textStatus !== 'success') {
@@ -102,20 +125,27 @@
 
     // Blurring the field and clicking a button both ask for a validation, so the
     // in-flight request is shared and an already-validated key is not re-checked.
+    // It is shared only for the same value: a picked suggestion changes the value
+    // without an input event, while the check of the previous value may still run.
     function validateKey(value) {
-        if (isValid === true) {
+        if (verdict() === true) {
             return Promise.resolve(true);
         }
-        if (!pendingCheck) {
-            pendingCheck = checkKey(value).then(function(ok) {
-                pendingCheck = null;
-                if (apiKeyInput && apiKeyInput.value !== value) {
+        if (!pendingCheck || pendingValue !== value) {
+            const check = checkKey(value).then(function(ok) {
+                if (pendingCheck === check) {
+                    pendingCheck = null;
+                }
+                if (currentKey() !== value) {
                     return false;
                 }
                 isValid = ok;
+                validatedValue = value;
                 updateSaveDisabled();
                 return ok;
             });
+            pendingCheck = check;
+            pendingValue = value;
         }
         return pendingCheck;
     }
@@ -135,27 +165,35 @@
             : alert(Craft.t('weglot', 'The API key is invalid.'));
     }
 
-    if (apiKeyInput) {
-        apiKeyInput.addEventListener('input', function() {
-            isValid = null; pendingCheck = null; clearStatus(); updateSaveDisabled();
+    document.addEventListener('input', function(e) {
+        if (e.target === getApiKeyInput()) {
+            pendingCheck = null; clearStatus(); updateSaveDisabled();
             setV1FieldsVisible(false);
-        });
-    }
-    document.addEventListener('focusout', function(e) {
-        if (e.target === apiKeyInput) {
-            validateKey(apiKeyInput.value);
         }
+    });
+    document.addEventListener('focusout', function(e) {
+        const input = getApiKeyInput();
+        if (!input) return;
+        // Clicking an environment variable suggestion moves focus from the input to
+        // the autosuggest container before the value is set: validate only once focus
+        // leaves the field as a whole, so the picked value is checked, not the typed text.
+        const container = input.closest('.autosuggest-container');
+        const inField = e.target === input || (container && container.contains(e.target));
+        if (!inField) return;
+        if (container && e.relatedTarget && container.contains(e.relatedTarget)) return;
+        validateKey(input.value);
     });
     if (form) {
         form.addEventListener('submit', function(e) {
-            if (isValid === false) {
+            const state = verdict();
+            if (state === false) {
                 e.preventDefault();
                 displayInvalidKeyError();
                 return;
             }
-            if (isValid === null && apiKeyInput) {
+            if (state === null) {
                 e.preventDefault();
-                validateKey(apiKeyInput.value).then(function(ok) {
+                validateKey(currentKey()).then(function(ok) {
                     if (ok) { submitForm(); }
                     else { displayInvalidKeyError(); }
                 });
@@ -163,10 +201,10 @@
         });
     }
 
-    if (activateBtn && apiKeyInput) {
+    if (activateBtn) {
         activateBtn.addEventListener('click', function() {
             activateBtn.disabled = true;
-            validateKey(apiKeyInput.value).then(function(ok) {
+            validateKey(currentKey()).then(function(ok) {
                 activateBtn.disabled = false;
                 if (!ok) return;
                 // V1 keys still need the language selection, so reveal it and let the

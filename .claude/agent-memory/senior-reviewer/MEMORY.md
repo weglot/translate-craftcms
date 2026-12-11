@@ -37,6 +37,9 @@ Review on this repo is almost entirely automated: Cursor Bugbot and codenudge co
 - [Removed call leaves vacuous tests](removed-call-leaves-vacuous-tests.md) — tests and stub flags built on a dropped call keep passing for the wrong reason.
 - [CP JS translations must be registered](cp-js-translations-registered.md) — `Craft.t('weglot', …)` stays English unless `AdminAsset::JS_TRANSLATIONS` lists the key.
 - [`registerTranslations()` skips the source language](register-translations-skips-source-language.md) — test JS translation registration in `fr`, never `en-US`.
+- [Env-sourced settings skip validation](env-sourced-settings-skip-validation.md) — a `$VAR` setting is never validated where it runs; scope caches to the resolved value, give failures a TTL (BUL-640).
+- [`savePluginSettings()` writes the whole node](save-plugin-settings-writes-whole-node.md) — a partial array erases the other settings; keep the raw `$VAR` in the model instead (BUL-640).
+- [Autosuggest changes value without `input`](autosuggest-changes-value-without-input-event.md) — lazy lookup, verdict tied to the value, container-aware `focusout` (BUL-640).
 
 ## Reusable verdicts (don't re-raise at the same severity)
 

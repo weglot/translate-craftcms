@@ -43,7 +43,7 @@ class ReplaceUrlService extends Component
 
         // No Content-Type check: a Twig sitemap without an .xml extension is served as text/html,
         // and the sniff alone is strict enough.
-        if ('' === trim(Plugin::getInstance()->getTypedSettings()->apiKey) || !$this->isSitemap($content)) {
+        if ('' === Plugin::getInstance()->getTypedSettings()->getResolvedApiKey() || !$this->isSitemap($content)) {
             return;
         }
 

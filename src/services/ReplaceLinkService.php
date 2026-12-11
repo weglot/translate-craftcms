@@ -86,7 +86,7 @@ class ReplaceLinkService extends Component
 
         try {
             $settings = Plugin::getInstance()->getTypedSettings();
-            $apiKey = trim($settings->apiKey);
+            $apiKey = $settings->getResolvedApiKey();
             $langExternal = strtolower(trim($language->getExternalCode()));
 
             if ('' !== $apiKey) {

@@ -184,7 +184,7 @@ class RequestUrlService extends Component
 
         $original = Plugin::getInstance()->getLanguage()->getOriginalLanguage();
         $currentLanguage = $this->getCurrentLanguage();
-        $apiKey = trim(Plugin::getInstance()->getTypedSettings()->apiKey);
+        $apiKey = Plugin::getInstance()->getTypedSettings()->getResolvedApiKey();
 
         if (
             '' === $apiKey
@@ -221,7 +221,7 @@ class RequestUrlService extends Component
      */
     public function getPathForLanguage(string $sourcePath, LanguageEntry $language): string
     {
-        $apiKey = trim(Plugin::getInstance()->getTypedSettings()->apiKey);
+        $apiKey = Plugin::getInstance()->getTypedSettings()->getResolvedApiKey();
         $externalCode = strtolower(trim($language->getExternalCode()));
         if ('' === $apiKey || '' === $externalCode) {
             return $sourcePath;

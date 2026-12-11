@@ -7,6 +7,7 @@ namespace weglot\craftweglot\controllers;
 use craft\helpers\ProjectConfig as ProjectConfigHelper;
 use craft\services\ProjectConfig;
 use craft\web\Controller;
+use weglot\craftweglot\models\Settings;
 use weglot\craftweglot\Plugin;
 use yii\base\Action;
 use yii\web\Response;
@@ -33,8 +34,13 @@ class ApiController extends Controller
 
     public function actionValidateApiKey(): Response
     {
-        $apiKey = \Craft::$app->getRequest()->getRequiredBodyParam('apiKey');
-        $response = Plugin::getInstance()->getUserApi()->getUserInfo($apiKey);
+        $rawApiKey = \Craft::$app->getRequest()->getRequiredBodyParam('apiKey');
+        $unresolved = Settings::unresolvedApiKeyError($rawApiKey);
+        if (null !== $unresolved) {
+            return $this->asJson(['error' => true, 'message' => $unresolved]);
+        }
+
+        $response = Plugin::getInstance()->getUserApi()->getUserInfo(Settings::resolveApiKey($rawApiKey));
 
         return $this->asJson($response);
     }
