@@ -37,6 +37,7 @@ class OptionService extends Component
     private ?array $_options = null;
 
     public const NO_OPTIONS = 'OPTIONS_NOT_FOUND';
+    private const CDN_CACHE_PREFIX = 'weglot_cache_cdn';
 
     /**
      * @var int
@@ -100,6 +101,15 @@ class OptionService extends Component
     ];
 
     /**
+     * Scoped to the API key: with the key read from an environment variable, each environment
+     * may resolve a different one, and a key change through .env never runs resetOptions().
+     */
+    public static function cdnCacheKey(string $apiKey): string
+    {
+        return self::CDN_CACHE_PREFIX.'_'.substr(sha1($apiKey), 0, 16);
+    }
+
+    /**
      * @return array<string,mixed>
      */
     public function getOptionsDefault(): array
@@ -122,7 +132,7 @@ class OptionService extends Component
             ];
         }
 
-        $cachedOptions = \Craft::$app->getCache()->get('weglot_cache_cdn');
+        $cachedOptions = \Craft::$app->getCache()->get(self::cdnCacheKey($apiKey));
         if (false !== $cachedOptions) {
             if (self::NO_OPTIONS === $cachedOptions) {
                 $this->optionsCdn = self::NO_OPTIONS;
@@ -148,14 +158,16 @@ class OptionService extends Component
             $statusCode = $response->getStatusCode();
 
             if (403 === $statusCode) {
-                \Craft::$app->getCache()->set('weglot_cache_cdn', self::NO_OPTIONS, 0);
+                // Expires like a successful lookup, so a project the CDN did not know yet is
+                // picked up again without a manual cache clear.
+                \Craft::$app->getCache()->set(self::cdnCacheKey($apiKey), self::NO_OPTIONS, 300);
                 $this->optionsCdn = self::NO_OPTIONS;
 
                 return ['success' => false];
             }
 
             $body = json_decode($response->getBody()->getContents(), true);
-            \Craft::$app->getCache()->set('weglot_cache_cdn', $body, 300);
+            \Craft::$app->getCache()->set(self::cdnCacheKey($apiKey), $body, 300);
 
             $this->optionsCdn = $body;
 
@@ -245,7 +257,7 @@ class OptionService extends Component
         $options['api_key_private'] = $apiKey;
 
         $this->optionsFromApi = $options;
-        \Craft::$app->getCache()->set('weglot_cache_cdn', $options, 300);
+        \Craft::$app->getCache()->set(self::cdnCacheKey($apiKey), $options, 300);
 
         return ['success' => true, 'result' => $options];
     }
@@ -333,7 +345,7 @@ class OptionService extends Component
         $settings = Plugin::getInstance()->getTypedSettings();
         $seed = $settings->getResolvedApiKey();
 
-        $cache->delete('weglot_cache_cdn');
+        $cache->delete(self::cdnCacheKey($seed));
         $cache->delete('weglot_public_api_key_'.substr(sha1($seed), 0, 16));
         $cache->delete('weglot_languages_limit_'.substr(sha1($seed), 0, 16));
         $cache->delete(UserApiService::workspaceCacheKey($seed));
@@ -466,13 +478,13 @@ class OptionService extends Component
 
     public function generateWeglotData(): void
     {
-        $pluginSettings = Plugin::getInstance()->getTypedSettings();
-        if ('' === $pluginSettings->getResolvedApiKey()) {
+        $apiKey = Plugin::getInstance()->getTypedSettings()->getResolvedApiKey();
+        if ('' === $apiKey) {
             return;
         }
 
         $cache = \Craft::$app->getCache();
-        $settings = $cache->get('weglot_cache_cdn');
+        $settings = $cache->get(self::cdnCacheKey($apiKey));
 
         if (!\is_array($settings) || [] === $settings) {
             $settings = $this->getOptions();
@@ -664,7 +676,7 @@ class OptionService extends Component
                 'body' => $jsonBody,
             ]);
 
-            return $this->handleSaveResponse($response, $options);
+            return $this->handleSaveResponse($response, $options, $apiKey);
         } catch (\Throwable $e) {
             \Craft::error('Error while saving Weglot (v1): '.$e->getMessage(), __METHOD__);
 
@@ -692,7 +704,7 @@ class OptionService extends Component
      *
      * @return array{success:bool, result?:array<string,mixed>, code?:string, message?:string}
      */
-    private function handleSaveResponse(ResponseInterface $response, array $options): array
+    private function handleSaveResponse(ResponseInterface $response, array $options, string $apiKey): array
     {
         $status = $response->getStatusCode();
         $body = (string) $response->getBody();
@@ -702,7 +714,7 @@ class OptionService extends Component
             return ['success' => false, 'code' => 'api_save_http_error', 'message' => "HTTP error $status while saving Weglot."];
         }
 
-        \Craft::$app->getCache()->set('weglot_cache_cdn', $options, 300);
+        \Craft::$app->getCache()->set(self::cdnCacheKey($apiKey), $options, 300);
         $this->optionsCdn = $options;
         $this->optionsFromApi = null;
         $this->_options = null;

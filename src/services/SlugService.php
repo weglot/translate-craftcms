@@ -89,7 +89,7 @@ class SlugService extends Component
             return $this->slugsFromApi[$memoKey];
         }
 
-        $options = \Craft::$app->getCache()->get('weglot_cache_cdn');
+        $options = \Craft::$app->getCache()->get(OptionService::cdnCacheKey($apiKey));
         $slugTranslationVersion = null;
         if (\is_array($options) && isset($options['versions']) && \is_array($options['versions'])) {
             $slugTranslationVersion = $options['versions']['slugTranslation'] ?? null;
@@ -255,7 +255,7 @@ class SlugService extends Component
      */
     private function buildSlugsCacheKey(string $apiKey, array $destinationLanguages): string
     {
-        $options = \Craft::$app->getCache()->get('weglot_cache_cdn');
+        $options = \Craft::$app->getCache()->get(OptionService::cdnCacheKey($apiKey));
         $v = null;
         if (\is_array($options) && isset($options['versions']) && \is_array($options['versions'])) {
             $v = $options['versions']['slugTranslation'] ?? null;
