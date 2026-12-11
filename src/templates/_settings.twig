@@ -15,9 +15,10 @@
     </div>
 {% endif %}
 
-{{ forms.textField({
+{{ forms.autosuggestField({
     label: 'API Key'|t('weglot'),
-    instructions: 'Enter your Weglot API key.'|t('weglot'),
+    instructions: 'Enter your Weglot API key, or an environment variable such as `$WEGLOT_API_KEY` to keep it out of project config.'|t('weglot'),
+    suggestEnvVars: true,
     id: 'apiKey',
     name: 'apiKey',
     value: settings.apiKey,
@@ -28,7 +29,7 @@
     }
 }) }}
 
-{% if not settings.apiKey or settings.getErrors('apiKey') %}
+{% if not settings.getResolvedApiKey() or settings.getErrors('apiKey') %}
     <div class="buttons weglot-onboarding-actions">
         {# Kept wired but hidden: saving goes through Craft's own Save button for now. #}
         <button type="button" data-weglot-activate class="btn submit weglot-hidden">{{ "Activate Weglot"|t('weglot') }}</button>
@@ -87,7 +88,7 @@
 
 
 
-{% if settings.apiKey %}
+{% if settings.getResolvedApiKey() %}
     {% set dashboardHelper = craft.app.plugins.getPlugin('weglot').dashboardHelper %}
     {% if dashboardHelper %}
         {% set editUrl = dashboardHelper.getEditTranslationsUrl() %}
