@@ -260,7 +260,7 @@ class OptionService extends Component
         }
 
         $settings = Plugin::getInstance()->getTypedSettings();
-        $apiKey = $settings->apiKey;
+        $apiKey = $settings->getResolvedApiKey();
 
         if ('' === $apiKey) {
             $this->_options = $this->getOptionsDefault();
@@ -323,7 +323,7 @@ class OptionService extends Component
 
     private function getApiKeyPrivate(): string
     {
-        return trim(Plugin::getInstance()->getTypedSettings()->apiKey);
+        return Plugin::getInstance()->getTypedSettings()->getResolvedApiKey();
     }
 
     public function resetOptions(): void
@@ -331,7 +331,7 @@ class OptionService extends Component
         $cache = \Craft::$app->getCache();
 
         $settings = Plugin::getInstance()->getTypedSettings();
-        $seed = $settings->apiKey;
+        $seed = $settings->getResolvedApiKey();
 
         $cache->delete('weglot_cache_cdn');
         $cache->delete('weglot_public_api_key_'.substr(sha1($seed), 0, 16));
@@ -441,7 +441,7 @@ class OptionService extends Component
     public function getPublicApiKey(): string
     {
         $settings = Plugin::getInstance()->getTypedSettings();
-        $cacheKey = 'weglot_public_api_key_'.substr(sha1($settings->apiKey), 0, 16);
+        $cacheKey = 'weglot_public_api_key_'.substr(sha1($settings->getResolvedApiKey()), 0, 16);
 
         $cache = \Craft::$app->getCache();
         $cached = $cache->get($cacheKey);
@@ -467,7 +467,7 @@ class OptionService extends Component
     public function generateWeglotData(): void
     {
         $pluginSettings = Plugin::getInstance()->getTypedSettings();
-        if ('' === $pluginSettings->apiKey) {
+        if ('' === $pluginSettings->getResolvedApiKey()) {
             return;
         }
 
@@ -742,7 +742,7 @@ class OptionService extends Component
             $currentApiKey = $apiKey;
             if (null === $currentApiKey || '' === $currentApiKey) {
                 $settings = Plugin::getInstance()->getTypedSettings();
-                $currentApiKey = $settings->apiKey;
+                $currentApiKey = $settings->getResolvedApiKey();
             }
             if ('' === $currentApiKey) {
                 return null;

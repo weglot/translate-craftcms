@@ -114,7 +114,7 @@ class Plugin extends BasePlugin
         try {
             $settings = $this->getTypedSettings();
 
-            $apiKey = trim($settings->apiKey);
+            $apiKey = $settings->getResolvedApiKey();
             $languageFrom = $settings->languageFrom;
             $languages = $settings->languages;
             $normalized = [];
@@ -226,7 +226,7 @@ class Plugin extends BasePlugin
 
                 try {
                     $settings = Plugin::getInstance()->getTypedSettings();
-                    $apiKey = trim($settings->apiKey);
+                    $apiKey = $settings->getResolvedApiKey();
 
                     $langExternal = strtolower($first);
                     if (!\in_array('', [$apiKey, $langExternal, $internalPath], true)) {
@@ -434,9 +434,9 @@ class Plugin extends BasePlugin
         $apiSettings = null;
         $cdnSettings = null;
 
-        if ('' !== $settings->apiKey && '0' !== $settings->apiKey) {
-            $apiSettings = self::getInstance()->getOption()->getOptionsFromApiWithApiKey($settings->apiKey);
-            $cdnSettings = self::getInstance()->getOption()->getOptionsFromCdnWithApiKey($settings->apiKey);
+        if ('' !== $settings->getResolvedApiKey() && '0' !== $settings->getResolvedApiKey()) {
+            $apiSettings = self::getInstance()->getOption()->getOptionsFromApiWithApiKey($settings->getResolvedApiKey());
+            $cdnSettings = self::getInstance()->getOption()->getOptionsFromCdnWithApiKey($settings->getResolvedApiKey());
         }
 
         $session = \Craft::$app->getSession();
@@ -459,7 +459,7 @@ class Plugin extends BasePlugin
                 'cdnSettings' => $cdnSettings,
                 'showFirstSettingsPopup' => $showFirstSettingsPopup,
                 'frontPageUrl' => $frontPageUrl,
-                'showV1Fields' => '' !== $settings->apiKey && str_starts_with($settings->apiKey, 'wg_'),
+                'showV1Fields' => '' !== $settings->getResolvedApiKey() && str_starts_with($settings->getResolvedApiKey(), 'wg_'),
             ]
         );
     }

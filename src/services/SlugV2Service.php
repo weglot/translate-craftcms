@@ -162,7 +162,7 @@ class SlugV2Service extends Component
      */
     public function refreshInQueue(string $apiKeyHash): void
     {
-        $apiKey = trim(Plugin::getInstance()->getTypedSettings()->apiKey);
+        $apiKey = Plugin::getInstance()->getTypedSettings()->getResolvedApiKey();
         // The key changed or was removed since the job was pushed: its slugs are no longer served.
         if (!HelperApi::isV2ApiKey($apiKey) || $this->hash($apiKey) !== $apiKeyHash) {
             return;

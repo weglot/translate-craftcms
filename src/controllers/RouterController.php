@@ -53,7 +53,7 @@ class RouterController extends Controller
                 $internalPath = trim($rest, '/');
                 if ('' !== $internalPath) {
                     $settings = Plugin::getInstance()->getTypedSettings();
-                    $apiKey = trim($settings->apiKey);
+                    $apiKey = $settings->getResolvedApiKey();
 
                     $destinationEntries = Plugin::getInstance()->getLanguage()->getDestinationLanguages();
                     $destinationCodes = Plugin::getInstance()->getLanguage()->codesFromDestinationEntries($destinationEntries, true);
@@ -111,7 +111,7 @@ class RouterController extends Controller
         try {
             if (null !== $currentLanguage && '' !== $internalPath) {
                 $settings = Plugin::getInstance()->getTypedSettings();
-                $apiKey = trim($settings->apiKey);
+                $apiKey = $settings->getResolvedApiKey();
 
                 $langExternal = strtolower(trim($currentLanguage->getExternalCode()));
                 $destinationCodes = ('' !== $langExternal) ? [$langExternal] : [];

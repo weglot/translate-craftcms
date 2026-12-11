@@ -7,6 +7,7 @@ namespace weglot\craftweglot\controllers;
 use craft\helpers\ProjectConfig as ProjectConfigHelper;
 use craft\services\ProjectConfig;
 use craft\web\Controller;
+use weglot\craftweglot\models\Settings;
 use weglot\craftweglot\Plugin;
 use yii\base\Action;
 use yii\web\Response;
@@ -33,7 +34,16 @@ class ApiController extends Controller
 
     public function actionValidateApiKey(): Response
     {
-        $apiKey = \Craft::$app->getRequest()->getRequiredBodyParam('apiKey');
+        $rawApiKey = \Craft::$app->getRequest()->getRequiredBodyParam('apiKey');
+        $apiKey = Settings::resolveApiKey($rawApiKey);
+        $variable = Settings::referencedVariable($rawApiKey);
+        if ('' === $apiKey && null !== $variable) {
+            return $this->asJson([
+                'error' => true,
+                'message' => \Craft::t('weglot', 'The environment variable {name} is not set.', ['name' => $variable]),
+            ]);
+        }
+
         $response = Plugin::getInstance()->getUserApi()->getUserInfo($apiKey);
 
         return $this->asJson($response);

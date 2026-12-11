@@ -38,7 +38,7 @@ class ParserService extends Component
 
         $version = Plugin::getInstance()->getOption()->getVersion();
         $translationEngine = Plugin::getInstance()->getOption()->getTranslationEngine();
-        $apiKey = $settings->apiKey;
+        $apiKey = $settings->getResolvedApiKey();
 
         if (HelperApi::isV2ApiKey($apiKey)) {
             $apiBaseUrl = $this->optionService->getOption('api_base_url');

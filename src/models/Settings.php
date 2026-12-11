@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace weglot\craftweglot\models;
 
 use craft\base\Model;
+use craft\helpers\App;
 use weglot\craftweglot\Plugin;
 use yii\validators\Validator;
 
@@ -32,6 +33,67 @@ class Settings extends Model
     public array $languages = [];
 
     /**
+     * Variables already reported as unset, so a process logs each one once, not once per read.
+     *
+     * @var array<string, true>
+     */
+    private static array $reportedUnsetVariables = [];
+
+    /**
+     * The API key to send to Weglot: `$apiKey` may hold an environment variable reference such as
+     * `$WEGLOT_API_KEY`, which keeps the key out of project config.
+     */
+    public function getResolvedApiKey(): string
+    {
+        $resolved = self::resolveApiKey($this->apiKey);
+        $variable = self::referencedVariable($this->apiKey);
+        if ('' === $resolved && null !== $variable) {
+            $this->reportUnsetVariable($variable);
+        }
+
+        return $resolved;
+    }
+
+    /**
+     * Resolves an API key or environment variable reference; anything that does not resolve to a
+     * non-empty string (unset variable, boolean value) gives ''.
+     */
+    public static function resolveApiKey(mixed $raw): string
+    {
+        if (!\is_string($raw)) {
+            return '';
+        }
+
+        $resolved = App::parseEnv(trim($raw));
+
+        return \is_string($resolved) ? trim($resolved) : '';
+    }
+
+    /**
+     * The environment variable name when the raw value is a `$VARIABLE` reference.
+     */
+    public static function referencedVariable(mixed $raw): ?string
+    {
+        if (!\is_string($raw) || 1 !== preg_match('/^\$(\w+)$/', trim($raw), $matches)) {
+            return null;
+        }
+
+        return $matches[1];
+    }
+
+    private function reportUnsetVariable(string $name): void
+    {
+        if (isset(self::$reportedUnsetVariables[$name])) {
+            return;
+        }
+        self::$reportedUnsetVariables[$name] = true;
+
+        // Without a key every read site treats the plugin as unconfigured and serves pages
+        // untranslated, so a variable missing on one server would otherwise leave no trace.
+        \Craft::warning(\sprintf('The Weglot API key refers to the environment variable %s, which is not set.', $name), __METHOD__);
+    }
+
+    /**
      * Defines validation rules for the properties of the model.
      *
      * @return array<int, array<mixed>|Validator> list of validation rules for model attributes
@@ -57,8 +119,13 @@ class Settings extends Model
      */
     public function validateApiKey(string $attribute, mixed $params = null): void
     {
-        $apiKey = trim($this->apiKey);
+        $variable = self::referencedVariable($this->apiKey);
+        $apiKey = self::resolveApiKey($this->apiKey);
         if ('' === $apiKey) {
+            if (null !== $variable) {
+                $this->addError($attribute, \Craft::t('weglot', 'The environment variable {name} is not set.', ['name' => $variable]));
+            }
+
             return;
         }
 
