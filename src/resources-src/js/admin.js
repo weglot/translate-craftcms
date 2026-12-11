@@ -161,10 +161,13 @@
     });
     document.addEventListener('focusout', function(e) {
         const input = getApiKeyInput();
-        if (e.target !== input) return;
-        // Clicking an environment variable suggestion blurs the input before the
-        // value is set; validating then would check the partly typed text.
+        if (!input) return;
+        // Clicking an environment variable suggestion moves focus from the input to
+        // the autosuggest container before the value is set: validate only once focus
+        // leaves the field as a whole, so the picked value is checked, not the typed text.
         const container = input.closest('.autosuggest-container');
+        const inField = e.target === input || (container && container.contains(e.target));
+        if (!inField) return;
         if (container && e.relatedTarget && container.contains(e.relatedTarget)) return;
         validateKey(input.value);
     });
