@@ -81,20 +81,18 @@ class LanguageService extends Component
         // hreflang and the V1 slug request, so changing it would break the installed sites' URLs.
         foreach ($this->destinationLanguageConfigs() as $d) {
             $code = $d['language_to'] ?? null;
-            if (!\is_string($code) || '' === $code) {
+            $languageData = \is_string($code) ? $this->allLanguages->getCode(strtolower(str_replace('_', '-', $code))) : null;
+            if (null === $languageData) {
                 continue;
             }
-            $languageData = $this->allLanguages->getCode($code);
             $customName = $this->customValue($d, 'custom_name');
-            $englishName = $customName ?? (null !== $languageData ? $languageData->getEnglishName() : $code);
-            $localName = $this->customValue($d, 'custom_local_name') ?? $customName ?? (null !== $languageData ? $languageData->getLocalName() : $code);
 
             $this->allLanguages->addOne(new LanguageEntry(
-                $code,
-                null !== $languageData ? $languageData->getExternalCode() : $code,
-                $englishName,
-                $localName,
-                (null !== $languageData) && $languageData->isRtl()
+                $languageData->getInternalCode(),
+                $languageData->getExternalCode(),
+                $customName ?? $languageData->getEnglishName(),
+                $this->customValue($d, 'custom_local_name') ?? $customName ?? $languageData->getLocalName(),
+                $languageData->isRtl()
             ));
         }
 
@@ -102,8 +100,9 @@ class LanguageService extends Component
     }
 
     /**
-     * The project settings of both key versions list destination languages under `languages`;
-     * `destination_language` is the WordPress plugin's name for the same list.
+     * Weglot 2 project settings list destination languages under `languages` (checked on staging);
+     * Weglot 1 does too, with the custom names on each item, per the WordPress plugin's schema,
+     * whose `destination_language` is its own name for the same list.
      *
      * @return list<array<mixed>>
      */
@@ -124,8 +123,9 @@ class LanguageService extends Component
     private function customValue(array $config, string $key): ?string
     {
         $value = $config[$key] ?? null;
+        $value = \is_string($value) ? trim($value) : '';
 
-        return \is_string($value) && '' !== trim($value) ? $value : null;
+        return '' !== $value ? $value : null;
     }
 
     /**

@@ -95,6 +95,52 @@ final class LanguageServiceCustomNamesTest extends TestCase
         self::assertSame('From destination_language', $french->getEnglishName());
     }
 
+    public function testLanguagesIsReadWhenDestinationLanguageIsEmpty(): void
+    {
+        $this->injectOptions([
+            'destination_language' => [],
+            'languages' => [['language_to' => 'fr', 'custom_name' => 'From languages']],
+        ]);
+
+        $french = $this->languageService()->getLanguageFromInternal('fr');
+
+        self::assertNotNull($french);
+        self::assertSame('From languages', $french->getEnglishName());
+    }
+
+    public function testCodeIsNormalisedBeforeTheLookup(): void
+    {
+        $this->injectOptions(['languages' => [['language_to' => 'PT_BR', 'custom_name' => 'Brazilian']]]);
+
+        $service = $this->languageService();
+        $portuguese = $service->getLanguageFromInternal('pt-br');
+
+        self::assertNotNull($portuguese);
+        self::assertSame('Brazilian', $portuguese->getEnglishName());
+        self::assertNull($service->getLanguageFromInternal('PT_BR'));
+    }
+
+    public function testUnknownCodeAddsNoLanguage(): void
+    {
+        $this->injectOptions(['languages' => [['language_to' => 'xx', 'custom_name' => 'Unknown']]]);
+
+        $service = $this->languageService();
+
+        self::assertNull($service->getLanguageFromInternal('xx'));
+        self::assertCount(3, $service->getAllLanguages());
+    }
+
+    public function testCustomNamesAreTrimmed(): void
+    {
+        $this->injectOptions(['languages' => [['language_to' => 'fr', 'custom_name' => ' Québécois ', 'custom_local_name' => "\tQuébécois\n"]]]);
+
+        $french = $this->languageService()->getLanguageFromInternal('fr');
+
+        self::assertNotNull($french);
+        self::assertSame('Québécois', $french->getEnglishName());
+        self::assertSame('Québécois', $french->getLocalName());
+    }
+
     public function testLegacyStringLanguagesLeaveTheDefinitionsUntouched(): void
     {
         $this->injectOptions(['languages' => 'fr|pt-br']);
