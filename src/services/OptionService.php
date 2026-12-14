@@ -696,14 +696,19 @@ class OptionService extends Component
         foreach (\is_array($fetched) ? $fetched : [] as $item) {
             $code = \is_array($item) ? ($item['language_to'] ?? null) : null;
             if (\is_string($code)) {
-                $existing[strtolower(str_replace('_', '-', $code))] = $item;
+                $existing[self::languageCodeKey($code)] = $item;
             }
         }
 
         return array_map(
-            static fn (string $code): array => ['language_to' => $code] + ($existing[strtolower(str_replace('_', '-', $code))] ?? []),
+            static fn (string $code): array => ['language_to' => $code] + ($existing[self::languageCodeKey($code)] ?? []),
             $codes
         );
+    }
+
+    private static function languageCodeKey(string $code): string
+    {
+        return strtolower(str_replace('_', '-', $code));
     }
 
     protected function createHttpClient(): ClientInterface

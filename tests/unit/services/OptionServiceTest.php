@@ -292,6 +292,7 @@ final class OptionServiceTest extends TestCase
             'languages' => [
                 ['language_to' => 'fr', 'enabled' => false, 'custom_name' => 'Québécois', 'custom_local_name' => 'Québécois', 'custom_code' => 'qc'],
                 ['language_to' => 'de', 'enabled' => true],
+                ['language_to' => 'pt_BR', 'custom_name' => 'Brasileiro'],
             ],
         ];
         /** @var list<array{request: RequestInterface}> $history */
@@ -318,7 +319,7 @@ final class OptionServiceTest extends TestCase
             }
         };
 
-        $result = $svc->saveWeglotSettings('wg_test_key', 'en', ['fr', 'es']);
+        $result = $svc->saveWeglotSettings('wg_test_key', 'en', ['fr', 'pt-br', 'es']);
 
         self::assertTrue($result['success']);
         self::assertCount(1, $history);
@@ -326,6 +327,7 @@ final class OptionServiceTest extends TestCase
         self::assertIsArray($posted);
         self::assertSame([
             ['language_to' => 'fr', 'enabled' => false, 'custom_name' => 'Québécois', 'custom_local_name' => 'Québécois', 'custom_code' => 'qc'],
+            ['language_to' => 'pt-br', 'custom_name' => 'Brasileiro'],
             ['language_to' => 'es'],
         ], $posted['languages'] ?? null);
     }
