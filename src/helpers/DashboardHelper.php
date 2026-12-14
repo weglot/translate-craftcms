@@ -22,7 +22,7 @@ class DashboardHelper
     {
         // Gated on the configured key rather than the payload's `api_key`, which only
         // V1 project settings carry — V2 exposes `public_key` instead.
-        $apiKey = trim(Plugin::getInstance()->getTypedSettings()->apiKey);
+        $apiKey = Plugin::getInstance()->getTypedSettings()->getResolvedApiKey();
 
         if ('' !== $apiKey) {
             $this->projectSlug = $optionService->getOption('project_slug');
@@ -43,7 +43,7 @@ class DashboardHelper
      */
     private function getWorkspaceSlug(): string
     {
-        $apiKey = trim(Plugin::getInstance()->getTypedSettings()->apiKey);
+        $apiKey = Plugin::getInstance()->getTypedSettings()->getResolvedApiKey();
 
         return Plugin::getInstance()->getUserApi()->getWorkspaceSlug($apiKey);
     }

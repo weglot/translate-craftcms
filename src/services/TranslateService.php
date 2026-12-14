@@ -284,7 +284,7 @@ class TranslateService extends Component
         }
 
         $settings = Plugin::getInstance()->getTypedSettings();
-        $apiKey = trim($settings->apiKey);
+        $apiKey = $settings->getResolvedApiKey();
         if ('' === $apiKey) {
             return $query;
         }
