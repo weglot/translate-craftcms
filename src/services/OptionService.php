@@ -8,6 +8,7 @@ use craft\base\Component;
 use craft\helpers\Json;
 use craft\web\View;
 use GuzzleHttp\Client;
+use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Exception\RequestException;
 use Psr\Http\Message\ResponseInterface;
 use weglot\craftweglot\helpers\HelperApi;
@@ -654,10 +655,7 @@ class OptionService extends Component
         }
 
         $options['language_from'] = $languageFrom;
-        $options['languages'] = array_map(
-            static fn (string $code): array => ['language_to' => $code],
-            $codes
-        );
+        $options['languages'] = $this->mergeDestinationLanguages($options['languages'] ?? [], $codes);
 
         $jsonBody = json_encode($options, \JSON_UNESCAPED_UNICODE);
         if (false === $jsonBody) {
@@ -667,7 +665,7 @@ class OptionService extends Component
         $url = \sprintf('%s/projects/settings?api_key=%s', HelperApi::getApiUrl(), $apiKey);
 
         try {
-            $response = \Craft::createGuzzleClient()->request('POST', $url, [
+            $response = $this->createHttpClient()->request('POST', $url, [
                 'timeout' => 60,
                 'headers' => [
                     'technology' => 'craft',
@@ -682,6 +680,40 @@ class OptionService extends Component
 
             return ['success' => false, 'code' => 'api_save_exception', 'message' => 'Exception while saving Weglot options.'];
         }
+    }
+
+    /**
+     * Keeps what the dashboard set on each language still selected (`enabled`, custom names
+     * and code): the settings are POSTed whole, so a bare `language_to` would erase them.
+     *
+     * @param string[] $codes
+     *
+     * @return list<array<mixed>>
+     */
+    private function mergeDestinationLanguages(mixed $fetched, array $codes): array
+    {
+        $existing = [];
+        foreach (\is_array($fetched) ? $fetched : [] as $item) {
+            $code = \is_array($item) ? ($item['language_to'] ?? null) : null;
+            if (\is_string($code)) {
+                $existing[self::languageCodeKey($code)] = $item;
+            }
+        }
+
+        return array_map(
+            static fn (string $code): array => ['language_to' => $code] + ($existing[self::languageCodeKey($code)] ?? []),
+            $codes
+        );
+    }
+
+    private static function languageCodeKey(string $code): string
+    {
+        return strtolower(str_replace('_', '-', $code));
+    }
+
+    protected function createHttpClient(): ClientInterface
+    {
+        return \Craft::createGuzzleClient();
     }
 
     /**

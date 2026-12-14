@@ -5,7 +5,14 @@ declare(strict_types=1);
 namespace weglot\craftweglot\tests\unit\services;
 
 use craft\base\Component;
+use GuzzleHttp\Client;
+use GuzzleHttp\ClientInterface;
+use GuzzleHttp\Handler\MockHandler;
+use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Middleware;
+use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\RequestInterface;
 use weglot\craftweglot\Plugin;
 use weglot\craftweglot\services\LanguageService;
 use weglot\craftweglot\services\OptionService;
@@ -276,6 +283,53 @@ final class OptionServiceTest extends TestCase
 
         self::assertFalse($result['success']);
         self::assertSame('missing_private_key', $result['code'] ?? null);
+    }
+
+    public function testSaveWeglotSettingsV1KeepsTheDashboardFieldsOfEachLanguage(): void
+    {
+        $fetched = [
+            'api_key' => 'wg_test_key',
+            'languages' => [
+                ['language_to' => 'fr', 'enabled' => false, 'custom_name' => 'Québécois', 'custom_local_name' => 'Québécois', 'custom_code' => 'qc'],
+                ['language_to' => 'de', 'enabled' => true],
+                ['language_to' => 'pt_BR', 'custom_name' => 'Brasileiro'],
+            ],
+        ];
+        /** @var list<array{request: RequestInterface}> $history */
+        $history = [];
+        $stack = HandlerStack::create(new MockHandler([new Response(200, [], '{}')]));
+        $stack->push(Middleware::history($history));
+
+        $svc = new class($fetched, new Client(['handler' => $stack])) extends OptionService {
+            /** @param array<string, mixed> $fetched */
+            public function __construct(private readonly array $fetched, private readonly ClientInterface $client)
+            {
+                parent::__construct();
+            }
+
+            /** @return array{success: true, result: array<string, mixed>}|array{success: false, result: array<string, mixed>} */
+            public function getOptionsFromApiWithApiKey(string $apiKey): array
+            {
+                return ['success' => true, 'result' => $this->fetched];
+            }
+
+            protected function createHttpClient(): ClientInterface
+            {
+                return $this->client;
+            }
+        };
+
+        $result = $svc->saveWeglotSettings('wg_test_key', 'en', ['fr', 'pt-br', 'es']);
+
+        self::assertTrue($result['success']);
+        self::assertCount(1, $history);
+        $posted = json_decode((string) $history[0]['request']->getBody(), true);
+        self::assertIsArray($posted);
+        self::assertSame([
+            ['language_to' => 'fr', 'enabled' => false, 'custom_name' => 'Québécois', 'custom_local_name' => 'Québécois', 'custom_code' => 'qc'],
+            ['language_to' => 'pt-br', 'custom_name' => 'Brasileiro'],
+            ['language_to' => 'es'],
+        ], $posted['languages'] ?? null);
     }
 
     public function testSaveWeglotSettingsV2SucceedsWithoutAPrivateKeyInOptions(): void

@@ -28,7 +28,7 @@ class LanguageService extends Component
     /**
      * @throws \Exception
      */
-    private function fetchLanguagesFromApi(): LanguageCollection
+    protected function fetchLanguagesFromApi(): LanguageCollection
     {
         $client = Plugin::getInstance()->getParserService()->getClient();
         $languagesApi = new LanguagesList($client);
@@ -77,27 +77,55 @@ class LanguageService extends Component
             ));
         }
 
-        $destinationLanguagesRaw = Plugin::getInstance()->getOption()->getOption('destination_language') ?? [];
-        foreach ($destinationLanguagesRaw as $d) {
-            if (!isset($d['language_to'])) {
+        // `custom_code` is deliberately not applied: the external code drives the URL prefix,
+        // hreflang and the V1 slug request, so changing it would break the installed sites' URLs.
+        foreach ($this->destinationLanguageConfigs() as $d) {
+            $code = $d['language_to'] ?? null;
+            $languageData = \is_string($code) ? $this->allLanguages->getCode(strtolower(str_replace('_', '-', $code))) : null;
+            if (null === $languageData) {
                 continue;
             }
-            $languageData = $this->allLanguages->getCode($d['language_to']);
-            $externalCode = $d['custom_code'] ?? (null !== $languageData ? $languageData->getExternalCode() : $d['language_to']);
-            $customName = $d['custom_name'] ?? (null !== $languageData ? $languageData->getEnglishName() : $d['language_to']);
-            $customLocalName = $d['custom_local_name'] ?? $customName;
-            $isRtl = (null !== $languageData) && $languageData->isRtl();
+            $customName = $this->customValue($d, 'custom_name');
 
             $this->allLanguages->addOne(new LanguageEntry(
-                $d['language_to'],
-                $externalCode,
-                $customName,
-                $customLocalName,
-                $isRtl
+                $languageData->getInternalCode(),
+                $languageData->getExternalCode(),
+                $customName ?? $languageData->getEnglishName(),
+                $this->customValue($d, 'custom_local_name') ?? $customName ?? $languageData->getLocalName(),
+                $languageData->isRtl()
             ));
         }
 
         return $this->allLanguages;
+    }
+
+    /**
+     * Weglot 2 project settings list destination languages under `languages` (checked on staging);
+     * Weglot 1 does too, with the custom names on each item, per the WordPress plugin's schema,
+     * whose `destination_language` is its own name for the same list.
+     *
+     * @return list<array<mixed>>
+     */
+    private function destinationLanguageConfigs(): array
+    {
+        $optionService = Plugin::getInstance()->getOption();
+        $configs = $optionService->getOption('destination_language');
+        if (!\is_array($configs) || [] === $configs) {
+            $configs = $optionService->getOption('languages');
+        }
+
+        return \is_array($configs) ? array_values(array_filter($configs, \is_array(...))) : [];
+    }
+
+    /**
+     * @param array<mixed> $config
+     */
+    private function customValue(array $config, string $key): ?string
+    {
+        $value = $config[$key] ?? null;
+        $value = \is_string($value) ? trim($value) : '';
+
+        return '' !== $value ? $value : null;
     }
 
     /**
