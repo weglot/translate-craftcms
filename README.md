@@ -73,9 +73,9 @@ The original language comes first, followed by the languages visible to the curr
 | Key | Value |
 |---|---|
 | `code` | The Weglot language code, e.g. `fr` |
-| `externalCode` | The code used in URLs, e.g. `fr`, or your custom code |
+| `externalCode` | The code used in URLs, e.g. `fr` (custom language codes set in Weglot are not applied) |
 | `name` | The display name |
-| `englishName` | The English name |
+| `englishName` | The English name, or the custom name set in Weglot |
 | `url` | The current page in that language, with its translated slug |
 | `current` | `true` for the language of the current page |
 | `attributes` | `href`, `hreflang`, `lang`, `data-wg-notranslate`, `data-wg-excluded-link`, and `aria-current="page"` on the current language |
