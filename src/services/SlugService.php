@@ -140,10 +140,10 @@ class SlugService extends Component
                     'reverse' => $reverse,
                 ];
             } catch (RequestException $e) {
-                \Craft::warning('Weglot slugs API request failed: '.$e->getMessage(), __METHOD__);
+                \Craft::warning('Weglot slugs API request failed: '.HelperApi::redactApiKey($e->getMessage(), $apiKey), __METHOD__);
                 continue;
             } catch (\Throwable $e) {
-                \Craft::warning('Weglot slugs decode failed: '.$e->getMessage(), __METHOD__);
+                \Craft::warning('Weglot slugs decode failed: '.HelperApi::redactApiKey($e->getMessage(), $apiKey), __METHOD__);
                 continue;
             }
         }
