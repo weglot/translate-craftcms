@@ -132,6 +132,7 @@ final class TranslateServiceTest extends TestCase
         bool $throwsApiError = false,
         bool $throwsException = false,
         string $apiErrorMessage = 'API failure',
+        string $exceptionMessage = 'generic failure',
     ): ParserService {
         /** @var TranslatingParser&MockObject $parserMock */
         $parserMock = $this->getMockBuilder(TranslatingParser::class)
@@ -141,7 +142,7 @@ final class TranslateServiceTest extends TestCase
         if ($throwsApiError) {
             $parserMock->method('translate')->willThrowException(new ApiError($apiErrorMessage));
         } elseif ($throwsException) {
-            $parserMock->method('translate')->willThrowException(new \RuntimeException('generic failure'));
+            $parserMock->method('translate')->willThrowException(new \RuntimeException($exceptionMessage));
         } else {
             // Identity: return source content unchanged (no real API call needed).
             $parserMock->method('translate')->willReturnArgument(0);
@@ -199,11 +200,12 @@ final class TranslateServiceTest extends TestCase
         ?string $aiDisclaimerSelector = null,
         ?Url $url = null,
         string $apiErrorMessage = 'API failure',
+        string $exceptionMessage = 'generic failure',
     ): TranslateService {
         return new TranslateService(
             languageService: $this->makeLangStub($original),
             requestUrlService: $this->makeRequestUrlStub($current, $url ?? $this->makeUrlStub()),
-            parserService: $this->makeParserStub($parserThrowsApiError, $parserThrowsException, $apiErrorMessage),
+            parserService: $this->makeParserStub($parserThrowsApiError, $parserThrowsException, $apiErrorMessage, $exceptionMessage),
             replaceUrlService: $replaceUrlStub ?? new ReplaceUrlService(),
             optionService: $this->makeOptionStub($aiDisclaimerSelector),
         );
@@ -299,6 +301,23 @@ final class TranslateServiceTest extends TestCase
 
         self::assertStringNotContainsString('wg_secret123', $output);
         self::assertStringContainsString('<!--Weglot error API : Could not connect to Weglot (https://api.weglot.com/translate?api_key=[redacted]&v=1&live=1).', $output);
+    }
+
+    public function testGenericErrorCommentDoesNotPublishTheApiKey(): void
+    {
+        $settings = Plugin::getInstance()->getTypedSettings();
+        $savedApiKey = $settings->apiKey;
+        $settings->apiKey = 'wg_secret123';
+
+        try {
+            $output = $this->makeService($this->en, $this->fr, parserThrowsException: true, exceptionMessage: 'Request to https://api.weglot.com/translate?api_key=wg_secret123 failed')
+                ->processResponse('<html><body>Hello</body></html>');
+        } finally {
+            $settings->apiKey = $savedApiKey;
+        }
+
+        self::assertStringNotContainsString('wg_secret123', $output);
+        self::assertStringContainsString('<!--Weglot error : Request to https://api.weglot.com/translate?api_key=[redacted] failed-->', $output);
     }
 
     public function testProcessResponseAppendsGenericErrorCommentForHtml(): void

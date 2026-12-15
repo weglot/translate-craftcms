@@ -8,6 +8,7 @@ use craft\base\Component;
 use craft\helpers\Json;
 use craft\web\View;
 use GuzzleHttp\ClientInterface;
+use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Exception\GuzzleException;
 use GuzzleHttp\Exception\RequestException;
 use Psr\Http\Message\ResponseInterface;
@@ -179,7 +180,8 @@ class OptionService extends Component
         } catch (GuzzleException $e) {
             if (!$e instanceof RequestException) {
                 // A connection failure quotes the URL, whose path is the API key: log the class only.
-                \Craft::warning('Weglot CDN options request failed: '.$e::class, __METHOD__);
+                $errno = $e instanceof ConnectException ? ' (cURL errno '.($e->getHandlerContext()['errno'] ?? '?').')' : '';
+                \Craft::warning('Weglot CDN options request failed: '.$e::class.$errno, __METHOD__);
             }
             $fallbackResponse = $this->getOptionsFromApiWithApiKey($this->getApiKeyPrivate()); // Assurez-vous que getApiKeyPrivate() existe
 

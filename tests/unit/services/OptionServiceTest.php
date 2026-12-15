@@ -354,7 +354,7 @@ final class OptionServiceTest extends TestCase
         $cdnUrl = 'https://cdn.weglot.com/projects-settings/secret123.json';
         $apiUrl = 'https://api.weglot.com/projects/settings?api_key=wg_secret123';
         $svc = $this->serviceWithHttp([
-            new ConnectException('cURL error 6: Could not resolve host for '.$cdnUrl, new Request('GET', $cdnUrl)),
+            new ConnectException('cURL error 6: Could not resolve host for '.$cdnUrl, new Request('GET', $cdnUrl), null, ['errno' => 6]),
             new ConnectException('cURL error 6: Could not resolve host for '.$apiUrl, new Request('GET', $apiUrl)),
         ]);
         \Craft::getLogger()->flush();
@@ -363,7 +363,7 @@ final class OptionServiceTest extends TestCase
 
         self::assertFalse($result['success']);
         $logged = $this->loggedMessages();
-        self::assertStringContainsString('Weglot CDN options request failed: GuzzleHttp\\Exception\\ConnectException', $logged);
+        self::assertStringContainsString('Weglot CDN options request failed: GuzzleHttp\\Exception\\ConnectException (cURL errno 6)', $logged);
         self::assertStringNotContainsString('secret123', $logged);
     }
 

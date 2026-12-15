@@ -190,6 +190,10 @@ final class HelperApiTest extends TestCase
                 'GET https://api.weglot.com/x?api_key=wg_secret123#top failed',
                 'GET https://api.weglot.com/x?api_key=[redacted]#top failed',
             ],
+            'key quoted' => [
+                "GET 'https://api.weglot.com/x?api_key=wg_secret123' and \"https://api.weglot.com/x?api_key=wg_secret123\" failed",
+                "GET 'https://api.weglot.com/x?api_key=[redacted]' and \"https://api.weglot.com/x?api_key=[redacted]\" failed",
+            ],
             'no key' => [
                 'cURL error 6: Could not resolve host: api.weglot.com',
                 'cURL error 6: Could not resolve host: api.weglot.com',
@@ -200,7 +204,7 @@ final class HelperApiTest extends TestCase
     #[DataProvider('redactedMessages')]
     public function testRedactApiKeyRemovesTheQueryValue(string $message, string $expected): void
     {
-        self::assertSame($expected, HelperApi::redactApiKey($message));
+        self::assertSame($expected, HelperApi::redactApiKey($message, ''));
     }
 
     public function testRedactApiKeyRemovesTheKeyOutsideTheQuery(): void
@@ -215,5 +219,12 @@ final class HelperApiTest extends TestCase
         $redacted = HelperApi::redactApiKey('POST https://x.test/save?key=a%2Fb%20c failed', 'a/b c');
 
         self::assertSame('POST https://x.test/save?key=[redacted] failed', $redacted);
+    }
+
+    public function testRedactApiKeyRemovesAnHtmlEscapedQueryThroughTheKey(): void
+    {
+        $redacted = HelperApi::redactApiKey('GET /translate?v=1&amp;api_key=wg_secret123 failed', 'wg_secret123');
+
+        self::assertSame('GET /translate?v=1&amp;api_key=[redacted] failed', $redacted);
     }
 }
