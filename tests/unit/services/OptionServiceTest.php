@@ -7,9 +7,11 @@ namespace weglot\craftweglot\tests\unit\services;
 use craft\base\Component;
 use GuzzleHttp\Client;
 use GuzzleHttp\ClientInterface;
+use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Middleware;
+use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\RequestInterface;
@@ -330,6 +332,67 @@ final class OptionServiceTest extends TestCase
             ['language_to' => 'pt-br', 'custom_name' => 'Brasileiro'],
             ['language_to' => 'es'],
         ], $posted['languages'] ?? null);
+    }
+
+    public function testFailedOptionsRequestLogsNoApiKey(): void
+    {
+        $url = 'https://api.weglot.com/projects/settings?api_key=wg_secret123';
+        $svc = $this->serviceWithHttp([new ConnectException('cURL error 28: Operation timed out for '.$url, new Request('GET', $url))]);
+        \Craft::getLogger()->flush();
+
+        $result = $svc->getOptionsFromApiWithApiKey('wg_secret123');
+
+        self::assertFalse($result['success']);
+        $logged = $this->loggedMessages();
+        self::assertStringContainsString('Operation timed out for https://api.weglot.com/projects/settings?api_key=[redacted]', $logged);
+        self::assertStringNotContainsString('secret123', $logged);
+    }
+
+    public function testCdnConnectionFailureFallsBackWithoutLoggingTheKey(): void
+    {
+        Plugin::getInstance()->getTypedSettings()->apiKey = 'wg_secret123';
+        $cdnUrl = 'https://cdn.weglot.com/projects-settings/secret123.json';
+        $apiUrl = 'https://api.weglot.com/projects/settings?api_key=wg_secret123';
+        $svc = $this->serviceWithHttp([
+            new ConnectException('cURL error 6: Could not resolve host for '.$cdnUrl, new Request('GET', $cdnUrl)),
+            new ConnectException('cURL error 6: Could not resolve host for '.$apiUrl, new Request('GET', $apiUrl)),
+        ]);
+        \Craft::getLogger()->flush();
+
+        $result = $svc->getOptionsFromCdnWithApiKey('wg_secret123');
+
+        self::assertFalse($result['success']);
+        $logged = $this->loggedMessages();
+        self::assertStringContainsString('Weglot CDN options request failed: GuzzleHttp\\Exception\\ConnectException', $logged);
+        self::assertStringNotContainsString('secret123', $logged);
+    }
+
+    /**
+     * @param list<ConnectException|Response> $responses
+     */
+    private function serviceWithHttp(array $responses): OptionService
+    {
+        $client = new Client(['handler' => HandlerStack::create(new MockHandler($responses))]);
+
+        return new class($client) extends OptionService {
+            public function __construct(private readonly ClientInterface $client)
+            {
+                parent::__construct();
+            }
+
+            protected function createHttpClient(): ClientInterface
+            {
+                return $this->client;
+            }
+        };
+    }
+
+    private function loggedMessages(): string
+    {
+        return implode("\n", array_map(
+            static fn (array $message): string => \is_string($message[0]) ? $message[0] : '',
+            \Craft::getLogger()->messages
+        ));
     }
 
     public function testSaveWeglotSettingsV2SucceedsWithoutAPrivateKeyInOptions(): void

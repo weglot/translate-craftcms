@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace weglot\craftweglot\tests\unit\helpers;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use weglot\craftweglot\helpers\HelperApi;
 
@@ -161,5 +162,58 @@ final class HelperApiTest extends TestCase
             'https://auth.weglot.com/register/craft?url=https%3A%2F%2Fexample.com%2F',
             HelperApi::getRegisterUrl(HelperApi::VERSION_V2, 'https://example.com/')
         );
+    }
+
+    // -------------------------------------------------------------------------
+    // redactApiKey
+    // -------------------------------------------------------------------------
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function redactedMessages(): array
+    {
+        return [
+            'Guzzle HTTP error, key last' => [
+                'Client error: `GET https://api.weglot.com/projects/settings?api_key=wg_secret123` resulted in a `401 Unauthorized` response',
+                'Client error: `GET https://api.weglot.com/projects/settings?api_key=[redacted]` resulted in a `401 Unauthorized` response',
+            ],
+            'Guzzle cURL error, key followed by a parameter' => [
+                'cURL error 28: Operation timed out after 3001 milliseconds (see https://curl.haxx.se/libcurl/c/libcurl-errors.html) for https://api.weglot.com/translations/slugs?api_key=wg_secret123&language_to=fr',
+                'cURL error 28: Operation timed out after 3001 milliseconds (see https://curl.haxx.se/libcurl/c/libcurl-errors.html) for https://api.weglot.com/translations/slugs?api_key=[redacted]&language_to=fr',
+            ],
+            'weglot-php SSL error, two occurrences' => [
+                "Could not verify Weglot's SSL certificate.  (Try going to https://api.weglot.com/translate?api_key=wg_secret123 in your browser.)  If this problem persists, let us know. (https://api.weglot.com/translate?v=1&api_key=wg_secret123).",
+                "Could not verify Weglot's SSL certificate.  (Try going to https://api.weglot.com/translate?api_key=[redacted] in your browser.)  If this problem persists, let us know. (https://api.weglot.com/translate?v=1&api_key=[redacted]).",
+            ],
+            'key before a fragment' => [
+                'GET https://api.weglot.com/x?api_key=wg_secret123#top failed',
+                'GET https://api.weglot.com/x?api_key=[redacted]#top failed',
+            ],
+            'no key' => [
+                'cURL error 6: Could not resolve host: api.weglot.com',
+                'cURL error 6: Could not resolve host: api.weglot.com',
+            ],
+        ];
+    }
+
+    #[DataProvider('redactedMessages')]
+    public function testRedactApiKeyRemovesTheQueryValue(string $message, string $expected): void
+    {
+        self::assertSame($expected, HelperApi::redactApiKey($message));
+    }
+
+    public function testRedactApiKeyRemovesTheKeyOutsideTheQuery(): void
+    {
+        $redacted = HelperApi::redactApiKey('Bad key wg_secret123 sent (wg_secret123)', 'wg_secret123');
+
+        self::assertSame('Bad key [redacted] sent ([redacted])', $redacted);
+    }
+
+    public function testRedactApiKeyRemovesTheUrlEncodedKey(): void
+    {
+        $redacted = HelperApi::redactApiKey('POST https://x.test/save?key=a%2Fb%20c failed', 'a/b c');
+
+        self::assertSame('POST https://x.test/save?key=[redacted] failed', $redacted);
     }
 }

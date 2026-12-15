@@ -131,17 +131,26 @@ class TranslateService extends Component
             }
         } catch (ApiError $e) {
             if ('json' !== $type) {
-                $html .= '<!--Weglot error API : '.$this->removeComments($e->getMessage()).'-->';
+                $html .= '<!--Weglot error API : '.$this->removeComments($this->redactedMessage($e)).'-->';
             }
 
             return $html;
         } catch (\Exception $e) {
             if ('json' !== $type) {
-                $html .= '<!--Weglot error : '.$this->removeComments($e->getMessage()).'-->';
+                $html .= '<!--Weglot error : '.$this->removeComments($this->redactedMessage($e)).'-->';
             }
 
             return $html;
         }
+    }
+
+    /**
+     * The comment is served to every visitor and kept by full-page caches, and the scoped
+     * weglot-php client quotes the request URL, `?api_key=` included, when it cannot connect.
+     */
+    private function redactedMessage(\Throwable $e): string
+    {
+        return HelperApi::redactApiKey($e->getMessage(), Plugin::getInstance()->getTypedSettings()->getResolvedApiKey());
     }
 
     /**
@@ -339,7 +348,7 @@ class TranslateService extends Component
                 return $translated;
             }
         } catch (\Throwable $e) {
-            \Craft::warning('Reverse translate search query failed: '.$e->getMessage(), __METHOD__);
+            \Craft::warning('Reverse translate search query failed: '.HelperApi::redactApiKey($e->getMessage(), $apiKey), __METHOD__);
         }
 
         return $query;

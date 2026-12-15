@@ -111,6 +111,22 @@ class HelperApi
     }
 
     /**
+     * Requests carry the private key as `?api_key=`, and both Guzzle and the scoped weglot-php
+     * client quote the request URL in their error messages. The value stops before the quote,
+     * backtick or bracket those messages wrap the URL in, so the text around it stays readable.
+     */
+    public static function redactApiKey(string $message, string $apiKey = ''): string
+    {
+        $redacted = preg_replace('/([?&]api_key=)[^&\s#`\'")]+/', '$1[redacted]', $message) ?? '';
+
+        if ('' === $apiKey) {
+            return $redacted;
+        }
+
+        return str_replace(array_unique([$apiKey, rawurlencode($apiKey)]), '[redacted]', $redacted);
+    }
+
+    /**
      * Fallback V2 API host, used only when the project-settings response does
      * not provide an `api_base_url` (which carries the project's region).
      */
