@@ -7,8 +7,9 @@ namespace weglot\craftweglot\services;
 use craft\base\Component;
 use craft\helpers\Json;
 use craft\web\View;
-use GuzzleHttp\Client;
 use GuzzleHttp\ClientInterface;
+use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Exception\GuzzleException;
 use GuzzleHttp\Exception\RequestException;
 use Psr\Http\Message\ResponseInterface;
 use weglot\craftweglot\helpers\HelperApi;
@@ -152,7 +153,7 @@ class OptionService extends Component
 
         $key = str_replace('wg_', '', $apiKey);
         $url = \sprintf('%s%s.json', HelperApi::getCdnUrlForKey($apiKey), $key);
-        $client = \Craft::createGuzzleClient();
+        $client = $this->createHttpClient();
 
         try {
             $response = $client->request('GET', $url, ['timeout' => 3]);
@@ -176,7 +177,12 @@ class OptionService extends Component
                 'success' => true,
                 'result' => $body,
             ];
-        } catch (RequestException) {
+        } catch (GuzzleException $e) {
+            if (!$e instanceof RequestException) {
+                // A connection failure quotes the URL, whose path is the API key: log the class only.
+                $errno = $e instanceof ConnectException ? ' (cURL errno '.($e->getHandlerContext()['errno'] ?? '?').')' : '';
+                \Craft::warning('Weglot CDN options request failed: '.$e::class.$errno, __METHOD__);
+            }
             $fallbackResponse = $this->getOptionsFromApiWithApiKey($this->getApiKeyPrivate()); // Assurez-vous que getApiKeyPrivate() existe
 
             return [
@@ -198,7 +204,7 @@ class OptionService extends Component
             ];
         }
 
-        $client = \Craft::createGuzzleClient();
+        $client = $this->createHttpClient();
 
         if (HelperApi::isV2ApiKey($apiKey)) {
             return $this->fetchOptionsV2($client, $apiKey);
@@ -210,7 +216,7 @@ class OptionService extends Component
     /**
      * @return array{success: true, result: array<string, mixed>}|array{success: false, result: array<string, mixed>}
      */
-    private function fetchOptionsV1(Client $client, string $apiKey): array
+    private function fetchOptionsV1(ClientInterface $client, string $apiKey): array
     {
         $url = \sprintf('%s/projects/settings?api_key=%s', HelperApi::getApiUrl(), $apiKey);
 
@@ -219,7 +225,7 @@ class OptionService extends Component
 
             return $this->processOptionsResponse($response->getBody()->getContents(), $apiKey);
         } catch (\Exception $e) {
-            \Craft::error('Error retrieving Weglot options from API (v1): '.$e->getMessage(), __METHOD__);
+            \Craft::error('Error retrieving Weglot options from API (v1): '.HelperApi::redactApiKey($e->getMessage(), $apiKey), __METHOD__);
 
             return ['success' => false, 'result' => $this->getOptionsDefault()];
         }
@@ -228,7 +234,7 @@ class OptionService extends Component
     /**
      * @return array{success: true, result: array<string, mixed>}|array{success: false, result: array<string, mixed>}
      */
-    private function fetchOptionsV2(Client $client, string $apiKey): array
+    private function fetchOptionsV2(ClientInterface $client, string $apiKey): array
     {
         $url = \sprintf('%s/project-settings?api_key=%s', HelperApi::getApiUrl(), $apiKey);
 
@@ -237,7 +243,7 @@ class OptionService extends Component
 
             return $this->processOptionsResponse($response->getBody()->getContents(), $apiKey);
         } catch (\Exception $e) {
-            \Craft::error('Error retrieving Weglot options from API (v2): '.$e->getMessage(), __METHOD__);
+            \Craft::error('Error retrieving Weglot options from API (v2): '.HelperApi::redactApiKey($e->getMessage(), $apiKey), __METHOD__);
 
             return ['success' => false, 'result' => $this->getOptionsDefault()];
         }
@@ -676,7 +682,7 @@ class OptionService extends Component
 
             return $this->handleSaveResponse($response, $options, $apiKey);
         } catch (\Throwable $e) {
-            \Craft::error('Error while saving Weglot (v1): '.$e->getMessage(), __METHOD__);
+            \Craft::error('Error while saving Weglot (v1): '.HelperApi::redactApiKey($e->getMessage(), $apiKey), __METHOD__);
 
             return ['success' => false, 'code' => 'api_save_exception', 'message' => 'Exception while saving Weglot options.'];
         }
