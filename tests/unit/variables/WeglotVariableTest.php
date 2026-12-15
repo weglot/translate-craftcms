@@ -118,7 +118,7 @@ final class WeglotVariableTest extends TestCase
         // Yii empties its message buffer every 1000 messages; start from an empty one so the
         // warning cannot be flushed away depending on test order.
         \Craft::getLogger()->flush();
-        $this->useOptionService(new \RuntimeException('Could not connect to Weglot (https://api.weglot.com/translations/slugs?api_key=wg_secret123&language_to=fr).'));
+        $this->useOptionService(new \RuntimeException('Could not connect to Weglot (https://api.weglot.com/translations/slugs?api_key=wg_secret123&language_to=fr). Key wg_test rejected.'));
 
         self::assertSame([], (new WeglotVariable())->getLanguages());
 
@@ -130,6 +130,7 @@ final class WeglotVariableTest extends TestCase
         self::assertCount(1, $warnings);
         self::assertStringContainsString('?api_key=[redacted]&language_to=fr', $warnings[0][0]);
         self::assertStringNotContainsString('wg_secret123', $warnings[0][0]);
+        self::assertStringContainsString('Key [redacted] rejected.', $warnings[0][0]);
     }
 
     /**

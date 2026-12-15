@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace weglot\craftweglot\variables;
 
+use weglot\craftweglot\helpers\HelperApi;
 use weglot\craftweglot\Plugin;
 
 /**
@@ -33,16 +34,15 @@ class WeglotVariable
             return [];
         }
 
-        if ('' === Plugin::getInstance()->getTypedSettings()->getResolvedApiKey()) {
+        $apiKey = Plugin::getInstance()->getTypedSettings()->getResolvedApiKey();
+        if ('' === $apiKey) {
             return [];
         }
 
         try {
             return Plugin::getInstance()->getOption()->getSwitcherLanguages();
         } catch (\Throwable $e) {
-            // Weglot 1 requests carry the key as ?api_key=, and HTTP errors quote the request URL.
-            $message = preg_replace('/([?&]api_key=)[^&\s#]+/', '$1[redacted]', $e->getMessage()) ?? '';
-            \Craft::warning('Language switcher languages could not be resolved: '.$message, __METHOD__);
+            \Craft::warning('Language switcher languages could not be resolved: '.HelperApi::redactApiKey($e->getMessage(), $apiKey), __METHOD__);
 
             return [];
         }
