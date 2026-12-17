@@ -19,7 +19,7 @@ use Weglot\Vendor\Weglot\Util\Url;
 
 final class OptionServiceSwitcherLanguagesTest extends TestCase
 {
-    private const REPLACED_COMPONENTS = ['requestUrlService', 'language', 'slug'];
+    private const REPLACED_COMPONENTS = ['requestUrlService', 'language', 'slug', 'option'];
 
     private LanguageEntry $en;
     private LanguageEntry $fr;
@@ -131,6 +131,14 @@ final class OptionServiceSwitcherLanguagesTest extends TestCase
         );
     }
 
+    public function testLinksEachLanguageToItsHomepageOnABareLanguagePath(): void
+    {
+        $languages = $this->switcherLanguagesForRequest('https://example.com/fr');
+
+        self::assertSame(['en' => false, 'fr' => true], array_column($languages, 'current', 'code'));
+        self::assertSame(['https://example.com/', 'https://example.com/fr/'], array_column($languages, 'url'));
+    }
+
     /**
      * @param list<array{Regex, list<LanguageEntry>|null}> $excludedUrls
      *
@@ -175,6 +183,21 @@ final class OptionServiceSwitcherLanguagesTest extends TestCase
             }
         });
 
+        $this->registerLanguageAndSlugStubs();
+
+        $service = new class extends OptionService {
+            /** @return array<string, mixed> */
+            public function getOptions(): array
+            {
+                return $this->getOptionsDefault();
+            }
+        };
+
+        return $service->getSwitcherLanguages();
+    }
+
+    private function registerLanguageAndSlugStubs(): void
+    {
         // Honours $allowPrivate like the real service, so a caller forcing private languages fails the tests.
         Plugin::getInstance()->set('language', new class($this->en, $this->fr, $this->it) extends LanguageService {
             public function __construct(
@@ -211,7 +234,35 @@ final class OptionServiceSwitcherLanguagesTest extends TestCase
                 return null;
             }
         });
+    }
 
+    /**
+     * Through the real RequestUrlService::createUrlObject(): only the request URL, the private
+     * preview check and the components it reads are stubbed.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function switcherLanguagesForRequest(string $requestUrl): array
+    {
+        Plugin::getInstance()->set('requestUrlService', new class($requestUrl) extends RequestUrlService {
+            public function __construct(private readonly string $requestUrl)
+            {
+                parent::__construct();
+            }
+
+            public function getFullUrl(bool $useForwardedHost = false): string
+            {
+                return $this->requestUrl;
+            }
+
+            public function isAllowedPrivate(): bool
+            {
+                return false;
+            }
+        });
+        $this->registerLanguageAndSlugStubs();
+
+        // Registered as the component too: createUrlObject() reads its exclusions and custom URLs.
         $service = new class extends OptionService {
             /** @return array<string, mixed> */
             public function getOptions(): array
@@ -219,6 +270,7 @@ final class OptionServiceSwitcherLanguagesTest extends TestCase
                 return $this->getOptionsDefault();
             }
         };
+        Plugin::getInstance()->set('option', $service);
 
         return $service->getSwitcherLanguages();
     }

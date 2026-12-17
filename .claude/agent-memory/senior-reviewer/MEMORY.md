@@ -41,12 +41,16 @@ Review on this repo is almost entirely automated: Cursor Bugbot and codenudge co
 - [`savePluginSettings()` writes the whole node](save-plugin-settings-writes-whole-node.md) — a partial array erases the other settings; keep the raw `$VAR` in the model instead (BUL-640).
 - [Autosuggest changes value without `input`](autosuggest-changes-value-without-input-event.md) — lazy lookup, verdict tied to the value, container-aware `focusout` (BUL-640).
 - [Language lists mirror hreflang exclusions](language-lists-mirror-hreflang-exclusions.md) — a visitor-facing per-language list built from the language services alone links to excluded pages; filter with `isCurrentPageExcluded()`.
+- [Url fixes are tested through the real `createUrlObject()`](url-fixes-test-real-create-url-object.md) — four harnesses build `new Url(...)` directly and pass regardless of the fix.
+- [The vendor `Url` strips every `/{code}/`](vendor-url-strips-every-code-segment.md) — known weglot-php bug reported to Weglot; only the bare `/{code}` case is worked around.
 
 ## Reusable verdicts (don't re-raise at the same severity)
 
 - [simple_html_dom `save()` lower-cases names](simple-html-dom-save-lowercases.md) — not a mutation when the parser's own flags are used.
 - [Cost of a full-page parse](full-page-parse-cost.md) — +1.5 ms at 60 KB, +93 ms at 345 KB; the disclaimer's parse is accepted.
 - [Git pathspec `*` crosses `/`](git-pathspec-star-crosses-slash.md) — "`'src/*.php'` misses nested files" is false (codenudge on #66, answered with a reproduction).
+
+- [CHANGELOG lines belong to the release PR](changelog-in-release-pr-only.md) — never raise a missing entry on a feature branch or a plan.
 
 Add a verdict here only when the dev states why a finding is rejected or accepted.
 

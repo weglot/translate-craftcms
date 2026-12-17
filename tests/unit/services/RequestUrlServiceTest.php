@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace weglot\craftweglot\tests\unit\services;
 
 use craft\base\Component;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use weglot\craftweglot\Plugin;
 use weglot\craftweglot\services\LanguageService;
@@ -199,6 +200,106 @@ final class RequestUrlServiceTest extends TestCase
         $url = $svc->createUrlObject('https://example.com/fr/about');
 
         self::assertSame('fr', $url->getCurrentLanguage()->getInternalCode());
+    }
+
+    /**
+     * @return iterable<string, array{string, string, string, ?string, ?string}>
+     */
+    public static function bareLanguagePathProvider(): iterable
+    {
+        yield 'bare language path' => ['https://example.com/fr', 'fr', '/', null, null];
+        yield 'with trailing slash' => ['https://example.com/fr/', 'fr', '/', null, null];
+        yield 'with query' => ['https://example.com/fr?x=1', 'fr', '/', 'x=1', null];
+        yield 'with fragment' => ['https://example.com/fr#top', 'fr', '/', null, 'top'];
+        yield 'with query and fragment' => ['https://example.com/fr?x=1#top', 'fr', '/', 'x=1', 'top'];
+        yield 'with port' => ['https://example.com:8080/fr', 'fr', '/', null, null];
+        yield 'root-relative' => ['/fr', 'fr', '/', null, null];
+        yield 'protocol-relative' => ['//example.com/fr', 'fr', '/', null, null];
+        yield 'hyphenated code' => ['https://example.com/pt-br', 'pt-br', '/', null, null];
+        yield 'subpage' => ['https://example.com/fr/about', 'fr', '/about', null, null];
+        yield 'page whose slug is the code' => ['https://example.com/fr/fr', 'fr', '/fr', null, null];
+        yield 'longer segment' => ['https://example.com/frx', 'en', '/frx', null, null];
+        yield 'code in another case' => ['https://example.com/FR', 'en', '/FR', null, null];
+        yield 'source homepage' => ['https://example.com/', 'en', '/', null, null];
+        yield 'malformed URL' => ['http:///fr', 'en', '/', null, null];
+    }
+
+    #[DataProvider('bareLanguagePathProvider')]
+    public function testCreateUrlObjectStripsABareLanguagePath(string $url, string $language, string $path, ?string $query, ?string $fragment): void
+    {
+        $this->injectLangStub($this->en, [$this->fr, new LanguageEntry('pt-br', 'pt-br', 'Portuguese (Brazil)', 'Português (Brasil)', false)]);
+        $this->injectOptionStub();
+
+        $weglotUrl = (new RequestUrlService())->createUrlObject($url);
+
+        self::assertSame($language, $weglotUrl->getCurrentLanguage()->getInternalCode());
+        self::assertSame($path, $weglotUrl->getPath());
+        self::assertSame($query, $weglotUrl->getQuery());
+        self::assertSame($fragment, $weglotUrl->getFragment());
+    }
+
+    public function testBareLanguagePathLinksEachLanguageToItsHomepage(): void
+    {
+        $this->injectLangStub($this->en, [$this->fr]);
+        $this->injectOptionStub();
+
+        $weglotUrl = (new RequestUrlService())->createUrlObject('https://example.com/fr');
+
+        self::assertSame('https://example.com/', $weglotUrl->getForLanguage($this->en));
+        self::assertSame('https://example.com/fr/', $weglotUrl->getForLanguage($this->fr));
+        self::assertSame(
+            ['https://example.com/', 'https://example.com/fr/'],
+            array_column($weglotUrl->getAllUrls(), 'url')
+        );
+    }
+
+    public function testHomepageExclusionRulesApplyToTheBareLanguagePath(): void
+    {
+        $this->injectLangStub($this->en, [$this->fr]);
+        $this->injectOptionStub([[new Regex(RegexEnum::IS_EXACTLY, '/'), null]]);
+        Plugin::getInstance()->getTypedSettings()->apiKey = '';
+
+        $service = new class extends RequestUrlService {
+            public function getFullUrl(bool $useForwardedHost = false): string
+            {
+                return 'https://example.com/fr';
+            }
+        };
+
+        self::assertTrue($service->isCurrentPageExcluded($this->fr));
+    }
+
+    public function testABarePrivateLanguagePathIsLeftForAVisitorWhoCannotSeeIt(): void
+    {
+        // Mirrors the real service: private languages only when asked for, so the slash must
+        // follow the same list the Url object detects languages from.
+        Plugin::getInstance()->set('language', new class($this->en, $this->fr, $this->it) extends LanguageService {
+            public function __construct(
+                private readonly LanguageEntry $original,
+                private readonly LanguageEntry $public,
+                private readonly LanguageEntry $private,
+            ) {
+                parent::__construct();
+            }
+
+            public function getOriginalLanguage(): LanguageEntry
+            {
+                return $this->original;
+            }
+
+            /** @return LanguageEntry[] */
+            public function getDestinationLanguages(?bool $allowPrivate = null): array
+            {
+                return true === $allowPrivate ? [$this->public, $this->private] : [$this->public];
+            }
+        });
+        $this->injectOptionStub();
+
+        $weglotUrl = (new RequestUrlService())->createUrlObject('https://example.com/it');
+
+        self::assertSame('en', $weglotUrl->getCurrentLanguage()->getInternalCode());
+        self::assertSame('/it', $weglotUrl->getPath());
+        self::assertSame('https://example.com/it', $weglotUrl->getUrl());
     }
 
     // -------------------------------------------------------------------------

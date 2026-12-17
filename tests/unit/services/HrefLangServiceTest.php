@@ -9,6 +9,7 @@ use PHPUnit\Framework\TestCase;
 use weglot\craftweglot\Plugin;
 use weglot\craftweglot\services\HrefLangService;
 use weglot\craftweglot\services\LanguageService;
+use weglot\craftweglot\services\OptionService;
 use weglot\craftweglot\services\RequestUrlService;
 use weglot\craftweglot\services\SlugService;
 use Weglot\Vendor\Weglot\Client\Api\LanguageEntry;
@@ -18,7 +19,7 @@ use Weglot\Vendor\Weglot\Util\Url;
 
 final class HrefLangServiceTest extends TestCase
 {
-    private const REPLACED_COMPONENTS = ['language', 'requestUrlService', 'slug'];
+    private const REPLACED_COMPONENTS = ['language', 'requestUrlService', 'slug', 'option'];
 
     private HrefLangService $service;
 
@@ -382,6 +383,35 @@ final class HrefLangServiceTest extends TestCase
         // returns void cleanly even when requestUrlService is not stubbed.
         $this->expectNotToPerformAssertions();
         $this->service->injectHrefLangTags();
+    }
+
+    public function testBareLanguagePathAnnouncesEachLanguageHomepage(): void
+    {
+        // Through the real createUrlObject(): only the request URL and the components it reads are stubbed.
+        Plugin::getInstance()->set('requestUrlService', new class extends RequestUrlService {
+            public function getFullUrl(bool $useForwardedHost = false): string
+            {
+                return 'https://example.com/fr';
+            }
+
+            public function isAllowedPrivate(): bool
+            {
+                return false;
+            }
+        });
+        Plugin::getInstance()->set('option', new class extends OptionService {
+            /** @return array<string, mixed> */
+            public function getOptions(): array
+            {
+                return $this->getOptionsDefault();
+            }
+        });
+
+        $output = $this->service->generateHrefLangTags();
+
+        self::assertStringContainsString('href="https://example.com/" hreflang="en"', $output);
+        self::assertStringContainsString('href="https://example.com/fr/" hreflang="fr"', $output);
+        self::assertStringNotContainsString('/fr/fr', $output);
     }
 
     public function testTranslatedPageAnnouncesEachLanguageWithItsOwnSlug(): void
