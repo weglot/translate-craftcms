@@ -6,6 +6,7 @@ namespace weglot\craftweglot\tests\unit\services;
 
 use craft\base\Component;
 use craft\web\View;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use weglot\craftweglot\Plugin;
 use weglot\craftweglot\services\LanguageService;
@@ -79,6 +80,44 @@ final class OptionServiceSwitcherLinksTest extends TestCase
         self::assertSame('https://example.com/fr/page?wg-choose-original=false', $links['fr']);
     }
 
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function encodedPathProvider(): iterable
+    {
+        yield 'space' => ['https://example.com/my%20page', 'https://example.com/my%20page', 'https://example.com/fr/my%20page'];
+        yield 'question mark' => ['https://example.com/what%3F', 'https://example.com/what%3F', 'https://example.com/fr/what%3F'];
+        yield 'hash' => ['https://example.com/a%23b', 'https://example.com/a%23b', 'https://example.com/fr/a%23b'];
+        yield 'non-ASCII' => ['https://example.com/caf%C3%A9', 'https://example.com/caf%C3%A9', 'https://example.com/fr/caf%C3%A9'];
+    }
+
+    #[DataProvider('encodedPathProvider')]
+    public function testSwitcherLinksKeepPathSegmentsEncoded(string $requestUrl, string $expectedEn, string $expectedFr): void
+    {
+        $links = $this->switcherLinksFor($requestUrl, false);
+
+        self::assertSame($expectedEn, $links['en']);
+        self::assertSame($expectedFr, $links['fr']);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function translatedSlugProvider(): iterable
+    {
+        yield 'decoded slug' => ['page-française'];
+        yield 'encoded slug' => ['page-fran%C3%A7aise'];
+    }
+
+    #[DataProvider('translatedSlugProvider')]
+    public function testTranslatedSlugIsEncodedOnce(string $translatedSlug): void
+    {
+        $links = $this->switcherLinksFor('https://example.com/page', false, $translatedSlug);
+
+        self::assertSame('https://example.com/page', $links['en']);
+        self::assertSame('https://example.com/fr/page-fran%C3%A7aise', $links['fr']);
+    }
+
     public function testPrivateModeIsSentWhenTheVisitorMayPreviewPrivateLanguages(): void
     {
         $data = $this->weglotDataFor('https://example.com/page', false, allowedPrivate: true);
@@ -96,9 +135,9 @@ final class OptionServiceSwitcherLinksTest extends TestCase
     /**
      * @return array<string, string>
      */
-    private function switcherLinksFor(string $requestUrl, bool $autoRedirect): array
+    private function switcherLinksFor(string $requestUrl, bool $autoRedirect, ?string $translatedSlug = null): array
     {
-        $data = $this->weglotDataFor($requestUrl, $autoRedirect, allowedPrivate: false);
+        $data = $this->weglotDataFor($requestUrl, $autoRedirect, allowedPrivate: false, translatedSlug: $translatedSlug);
         self::assertIsArray($data['switcher_links']);
         // generateWeglotData() swallows a stub failure and leaves switcher_links empty.
         self::assertArrayHasKey('en', $data['switcher_links']);
@@ -113,9 +152,9 @@ final class OptionServiceSwitcherLinksTest extends TestCase
     /**
      * @return array<mixed>
      */
-    private function weglotDataFor(string $requestUrl, bool $autoRedirect, bool $allowedPrivate): array
+    private function weglotDataFor(string $requestUrl, bool $autoRedirect, bool $allowedPrivate, ?string $translatedSlug = null): array
     {
-        $this->injectStubs($requestUrl, $allowedPrivate);
+        $this->injectStubs($requestUrl, $allowedPrivate, $translatedSlug);
 
         $service = new class($autoRedirect) extends OptionService {
             public function __construct(private readonly bool $autoRedirect)
@@ -145,7 +184,7 @@ final class OptionServiceSwitcherLinksTest extends TestCase
         return $data;
     }
 
-    private function injectStubs(string $requestUrl, bool $allowedPrivate): void
+    private function injectStubs(string $requestUrl, bool $allowedPrivate, ?string $translatedSlug): void
     {
         $url = new Url($requestUrl, $this->en, [$this->fr], '', [], []);
 
@@ -186,11 +225,16 @@ final class OptionServiceSwitcherLinksTest extends TestCase
             }
         });
 
-        // No slug mapping: keeps translateSourcePathForLanguage() off the network.
-        Plugin::getInstance()->set('slug', new class extends SlugService {
+        // A fixed slug mapping keeps getPathForLanguage() off the network.
+        Plugin::getInstance()->set('slug', new class($translatedSlug) extends SlugService {
+            public function __construct(private readonly ?string $translatedSlug)
+            {
+                parent::__construct();
+            }
+
             public function getRedirectPathIfUntranslated(string $apiKey, array $destinationLanguages, string $languageTo, string $pathWithoutLangPrefix): ?string
             {
-                return null;
+                return $this->translatedSlug;
             }
         });
     }
