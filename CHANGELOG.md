@@ -1,5 +1,14 @@
 # Release Notes for Weglot
 
+## 1.5.0 - 2026-12-17
+
+- Improvement: The API key setting accepts an environment variable reference such as `$WEGLOT_API_KEY`, so the key no longer has to be stored in `project.yaml`. Existing plain keys keep working. To switch, set `WEGLOT_API_KEY` in `.env`, enter `$WEGLOT_API_KEY` in the field, save, commit `project.yaml`, then rotate the key in Weglot, as the old one stays in your git history.
+- Improvement: Adds `craft.weglot.languages`, a Twig variable that lists the languages of the current page with their URLs, so a site can render its own language switcher. Weglot's JavaScript switcher can be turned off with the new *Show Weglot's language switcher* setting (`enableWeglotSwitcher`). See the README.
+- Fix: Language switcher links work for translated slugs that contain a space, `?`, `#` or a non-ASCII character.
+- Fix: Custom language names set in the Weglot dashboard are shown in the language switcher and the settings screen, and saving the settings with a Weglot 1 key keeps each language's dashboard settings (custom names, custom code, private status) in what it sends to Weglot.
+- Fix: The API key no longer appears in the `<!--Weglot error … -->` comment added to an untranslated page or in the Craft logs when a request to Weglot fails.
+- Improvement: Updates locked dependencies to clear all reported security advisories — guzzlehttp/guzzle 7.19.1, guzzlehttp/psr7 2.13.8, symfony/serializer 7.4.27, symfony/mime 7.4.27, symfony/http-client 7.4.27, symfony/mailer 7.4.27 and symfony/dom-crawler 7.4.27. The plugin still supports Craft 5.8 and later.
+
 ## 1.4.0 - 2026-12-11
 
 - Improvement: Weglot 2 translated slugs are fetched page by page and cached per language, so large projects no longer load every slug in one request. A language not cached yet is fetched over the first visits, and outdated slugs are refreshed in the background by a queue job. Requires the PHP `zlib` extension.
