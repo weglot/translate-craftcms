@@ -161,6 +161,33 @@ final class SettingsApiKeyTest extends TestCase
         self::assertSame(['wg_from_env'], $userApi->calls);
     }
 
+    public function testValidationAcceptsACustomKeyTheApiAccepts(): void
+    {
+        $userApi = new RecordingUserApi();
+        Plugin::getInstance()->set('userApi', $userApi);
+        $customKey = str_repeat('0123456789abcdef', 2);
+        $settings = $this->settingsWithKey($customKey."\n");
+
+        $settings->validateApiKey('apiKey');
+
+        self::assertFalse($settings->hasErrors('apiKey'));
+        self::assertSame([$customKey], $userApi->calls);
+    }
+
+    public function testValidationRejectsACustomKeyTheApiRefuses(): void
+    {
+        $userApi = new RecordingUserApi(['succeeded' => 0, 'message' => 'Invalid API key']);
+        Plugin::getInstance()->set('userApi', $userApi);
+        // A Weglot 1 key pasted without its wg_ prefix has the custom key's shape.
+        $customKey = str_repeat('0123456789abcdef', 2);
+        $settings = $this->settingsWithKey($customKey);
+
+        $settings->validateApiKey('apiKey');
+
+        self::assertSame(['Invalid API key'], $settings->getErrors('apiKey'));
+        self::assertSame([$customKey], $userApi->calls);
+    }
+
     private function settingsWithKey(string $apiKey): Settings
     {
         $settings = new Settings();
