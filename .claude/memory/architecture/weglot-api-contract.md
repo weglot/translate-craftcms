@@ -6,7 +6,7 @@ type: architecture
 
 ## Hosts
 
-Every base URL is a constant in `src/helpers/HelperApi.php:18-34` — production (`api.weglot.com`, `cdn.weglot.com`), V2 (`api.eu.weglot.com`, `cdn-v2.weglot.*`), staging (`*.weglot.dev`), US (`*.weglot.us`), dashboards (`dashboard.weglot.*` for V1, `auth.weglot.*` for V2). Never hardcode a Weglot host elsewhere; add a constant and a getter.
+Every base URL is a constant in `src/helpers/HelperApi.php:18-34` — production (`api.weglot.com`, `cdn.weglot.com`), V2 (`eu.api.weglot.com`, `cdn-v2.weglot.*`), staging (`*.weglot.dev`), US (`*.weglot.us`), dashboards (`dashboard.weglot.*` for V1, `auth.weglot.*` for V2). Never hardcode a Weglot host elsewhere; add a constant and a getter.
 
 ## Environment
 
