@@ -55,13 +55,37 @@ class RequestUrlService extends Component
         $customUrls = Plugin::getInstance()->getOption()->getOption('custom_urls') ?? [];
 
         return new Url(
-            $url,
+            $this->withSlashAfterBareLanguagePath($url, $destinationLanguages),
             $originalLanguage,
             $destinationLanguages,
             '',
             $excludeUrls,
             $customUrls
         );
+    }
+
+    /**
+     * The Url object detects the language from the first path segment but only strips
+     * `/{code}/`, so on `/es` its path stays `/es` and every URL built from it gains a second
+     * `/es`. Assumes the empty path prefix passed above.
+     *
+     * @param LanguageEntry[] $destinationLanguages the list the Url object detects languages from
+     */
+    private function withSlashAfterBareLanguagePath(string $url, array $destinationLanguages): string
+    {
+        $beforeQuery = substr($url, 0, strcspn($url, '?#'));
+        $path = parse_url($beforeQuery, \PHP_URL_PATH);
+        if (!\is_string($path)) {
+            return $url;
+        }
+
+        foreach ($destinationLanguages as $language) {
+            if ('/'.$language->getExternalCode() === $path) {
+                return $beforeQuery.'/'.substr($url, \strlen($beforeQuery));
+            }
+        }
+
+        return $url;
     }
 
     public function getCurrentLanguage(): ?LanguageEntry
