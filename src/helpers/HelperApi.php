@@ -17,8 +17,8 @@ class HelperApi
 
     private const API_URL_PROD = 'https://api.weglot.com';
     private const API_URL_US = 'https://api.weglot.us';
-    private const API_URL_V2_PROD = 'https://api.eu.weglot.com';
-    private const API_URL_V2_STAGING = 'https://api.eu.weglot.dev';
+    private const API_URL_V2_PROD = 'https://eu.api.weglot.com';
+    private const API_URL_V2_STAGING = 'https://eu.api.weglot.dev';
     private const CDN_URL_PROD = 'https://cdn.weglot.com/';
     private const CDN_URL_US = 'https://cdn.weglot.us/';
     private const CDN_URL_V2_PROD = 'https://cdn-v2.weglot.com/';
