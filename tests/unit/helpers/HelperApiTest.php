@@ -119,6 +119,37 @@ final class HelperApiTest extends TestCase
     }
 
     // -------------------------------------------------------------------------
+    // isV2ApiKey
+    // -------------------------------------------------------------------------
+
+    /**
+     * @return array<string, array{string, bool}>
+     */
+    public static function apiKeyVersions(): array
+    {
+        $hex = str_repeat('0123456789abcdef', 2);
+
+        return [
+            'empty key' => ['', false],
+            'Weglot 1 key' => ['wg_'.$hex, false],
+            'Weglot 2 sk_ key' => ['sk_'.$hex, true],
+            'Weglot 2 custom 32-hex key' => [$hex, true],
+            'any other key without wg_' => ['sk_live_ABC', true],
+        ];
+    }
+
+    #[DataProvider('apiKeyVersions')]
+    public function testIsV2ApiKeyDependsOnlyOnTheWgPrefix(string $apiKey, bool $expected): void
+    {
+        self::assertSame($expected, HelperApi::isV2ApiKey($apiKey));
+    }
+
+    public function testCustomKeyUsesTheV2Cdn(): void
+    {
+        self::assertSame('https://cdn-v2.weglot.com/', HelperApi::getCdnUrlForKey(str_repeat('0123456789abcdef', 2)));
+    }
+
+    // -------------------------------------------------------------------------
     // getDashboardUrl
     // -------------------------------------------------------------------------
 
